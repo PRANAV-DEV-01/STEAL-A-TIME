@@ -94,6 +94,10 @@ local EconomyConfig = {
 		parkour = { window = 60, max = 10 },
 		quickReturn = { window = 60, max = 3 },
 		economy = { window = 60, max = 10 },
+		battlePass = { window = 60, max = 8 },
+		cosmetics = { window = 60, max = 10 },
+		moderation = { window = 60, max = 12 },
+		analytics = { window = 60, max = 6 },
 	},
 
 	Character = {

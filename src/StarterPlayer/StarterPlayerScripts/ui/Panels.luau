@@ -28,6 +28,10 @@ local state = {
 	achievements = {},
 	minigame = nil,
 	parkour = nil,
+	battlePass = nil,
+	cosmetics = nil,
+	moderation = nil,
+	analytics = nil,
 }
 
 local function feedback(text: string, kind: string?)
@@ -743,6 +747,268 @@ local function renderParkour()
 	sectionLabel(list, "Reach checkpoints in order. Falling too many times resets the run.", 4)
 end
 
+local function rewardSummary(reward: any): string
+	if type(reward) ~= "table" then
+		return "none"
+	end
+	local parts = {}
+	if reward.banked then
+		table.insert(parts, ("+%ds bank"):format(tonumber(reward.banked) or 0))
+	end
+	if reward.active then
+		table.insert(parts, ("+%ds active"):format(tonumber(reward.active) or 0))
+	end
+	if reward.xp then
+		table.insert(parts, ("+%d XP"):format(tonumber(reward.xp) or 0))
+	end
+	if reward.cosmetic then
+		table.insert(parts, "cosmetic")
+	end
+	if reward.sword then
+		table.insert(parts, "sword")
+	end
+	if reward.title then
+		table.insert(parts, "title")
+	end
+	return #parts > 0 and table.concat(parts, ", ") or "reward"
+end
+
+local function renderBattlePass()
+	clearContent()
+	local list = scroll()
+	local pass = state.battlePass or {}
+	local maxTier = math.floor(tonumber(pass.maxLevel) or 0)
+	sectionLabel(list, ("%s  —  TIER %d/%d"):format(
+		tostring(pass.name or "CHRONO PASS"),
+		math.floor(tonumber(pass.level) or 1),
+		maxTier
+	), 1)
+	sectionLabel(list, ("XP %d/%d  |  %s"):format(
+		math.floor(tonumber(pass.xp) or 0),
+		math.floor(tonumber(pass.xpPerLevel) or 1),
+		pass.premium and "PREMIUM UNLOCKED" or "FREE TRACK"
+	), 2)
+	if type(pass.description) == "string" and pass.description ~= "" then
+		sectionLabel(list, pass.description, 3)
+	end
+
+	local order = 4
+	local tiers = type(pass.tiers) == "table" and pass.tiers or {}
+	for tier = 1, maxTier do
+		local tierData = tiers[tier] or {}
+		local row = UIKit.Row(list, 56, order)
+		order += 1
+		local label = UIKit.RowLabel(row, ("T%d  FREE: %s  |  PLUS: %s"):format(
+			tier,
+			rewardSummary(tierData.free),
+			rewardSummary(tierData.premium)
+		))
+		label.Size = UDim2.new(1, -188, 1, 0)
+
+		local freeClaimed = tierData.claimedFree == true
+		local premiumClaimed = tierData.claimedPremium == true
+		local unlocked = tierData.unlocked == true
+		local freeButton = UIKit.Button(row,
+			freeClaimed and "DONE" or (unlocked and "FREE" or "LOCKED"),
+			freeClaimed and UIKit.Palette.muted or UIKit.Palette.accent,
+			function()
+				if unlocked and not freeClaimed then
+					invoke("TS_BattlePassAction", { action = "claim", tier = tier, track = "free" })
+				end
+			end
+		)
+		freeButton.Size = UDim2.new(0, 78, 0, 44)
+		freeButton.Position = UDim2.new(1, -166, 0.5, -22)
+
+		local canPremium = pass.premium == true and unlocked and not premiumClaimed
+		local premiumButton = UIKit.Button(row,
+			premiumClaimed and "DONE" or (canPremium and "PLUS" or "LOCKED"),
+			canPremium and UIKit.Palette.gold or UIKit.Palette.muted,
+			function()
+				if canPremium then
+					invoke("TS_BattlePassAction", { action = "claim", tier = tier, track = "premium" })
+				end
+			end
+		)
+		premiumButton.Size = UDim2.new(0, 78, 0, 44)
+		premiumButton.Position = UDim2.new(1, -82, 0.5, -22)
+	end
+	sectionLabel(list, "XP is earned from stealing, kills, quests and banked-time events.", order)
+end
+
+local function renderCosmetics()
+	clearContent()
+	local list = scroll()
+	local catalog = type(state.cosmetics) == "table" and state.cosmetics or {}
+	local ids = {}
+	for id in pairs(catalog) do
+		table.insert(ids, id)
+	end
+	table.sort(ids, function(a, b)
+		local defA = catalog[a] or {}
+		local defB = catalog[b] or {}
+		return tostring(defA.name or a) < tostring(defB.name or b)
+	end)
+
+	local profile = state.profile or {}
+	sectionLabel(list, ("BANKED: %ds  |  COSMETIC ONLY"):format(tonumber(profile.bankedTime) or 0), 1)
+	local order = 2
+	for _, id in ipairs(ids) do
+		local def = catalog[id] or {}
+		local owned = def.owned == true
+		local equipped = def.equipped == true
+		local cost = math.floor(tonumber(def.cost) or 0)
+		local labelText = ("%s  [%s]  %s  —  %ds"):format(
+			tostring(def.name or id),
+			tostring(def.rarity or def.category or "item"),
+			equipped and "EQUIPPED" or (owned and "owned" or "locked"),
+			cost
+		)
+		local row = UIKit.Row(list, 56, order)
+		order += 1
+		local label = UIKit.RowLabel(row, labelText)
+		label.Size = UDim2.new(1, -140, 1, 0)
+		if type(def.description) == "string" and def.description ~= "" then
+			label.Text = label.Text .. "  " .. def.description
+		end
+
+		local action = equipped and "unequip" or (owned and "equip" or "purchase")
+		local buttonText = equipped and "UNEQUIP" or (owned and "EQUIP" or ("BUY %ds"):format(cost))
+		local color = equipped and UIKit.Palette.muted
+			or owned and UIKit.Palette.accent
+			or UIKit.Palette.gold
+		UIKit.RowButton(row, buttonText, color, function()
+			invoke("TS_CosmeticsAction", { action = action, id = id })
+		end)
+	end
+	sectionLabel(list, "Cosmetics never change combat, speed or time gain.", order)
+end
+
+local function renderModeration()
+	clearContent()
+	local list = scroll()
+	local moderation = type(state.moderation) == "table" and state.moderation or {}
+	local admin = moderation.admin == true
+	sectionLabel(list, admin and "STAFF TOOLS" or "REPORT A PLAYER", 1)
+
+	local targetBox = UIKit.TextBox(list, "target user ID")
+	targetBox.LayoutOrder = 2
+	targetBox.Size = UDim2.new(1, -4, 0, 44)
+	local reasonBox = UIKit.TextBox(list, "reason (4+ characters)")
+	reasonBox.LayoutOrder = 3
+	reasonBox.Size = UDim2.new(1, -4, 0, 44)
+
+	local targetUserId = function(): number
+		return math.floor(tonumber(targetBox.Text) or 0)
+	end
+	local reportRow = UIKit.Row(list, 48, 4)
+	UIKit.RowLabel(reportRow, "Report a player breaking the rules")
+	UIKit.RowButton(reportRow, "REPORT", UIKit.Palette.accent, function()
+		invoke("TS_ModerationAction", {
+			action = "report",
+			targetUserId = targetUserId(),
+			reason = reasonBox.Text,
+		})
+	end)
+
+	local order = 5
+	if admin then
+		sectionLabel(list, "STAFF ACTIONS", order)
+		order += 1
+		local hoursBox = UIKit.TextBox(list, "ban hours (blank = permanent)")
+		hoursBox.LayoutOrder = order
+		hoursBox.Size = UDim2.new(1, -4, 0, 44)
+		order += 1
+
+		local actions = { "warn", "kick", "ban", "unban" }
+		local actionRow = UIKit.Row(list, 52, order)
+		order += 1
+		local actionLabel = UIKit.RowLabel(actionRow, "Staff actions use verified server permissions")
+		actionLabel.Size = UDim2.new(1, -320, 1, 0)
+		for index, action in ipairs(actions) do
+			local button = UIKit.Button(actionRow, string.upper(action),
+				action == "ban" and UIKit.Palette.bad or UIKit.Palette.gold,
+				function()
+					local payload = {
+						action = action,
+						targetUserId = targetUserId(),
+						reason = reasonBox.Text,
+					}
+					local hours = tonumber(hoursBox.Text)
+					if action == "ban" and hours then
+						payload.hours = hours
+					end
+					invoke("TS_ModerationAction", payload)
+				end
+			)
+			button.Size = UDim2.new(0, 72, 0, 44)
+			button.Position = UDim2.new(1, -312 + ((index - 1) * 76), 0.5, -22)
+		end
+
+		local reports = type(moderation.reports) == "table" and moderation.reports or {}
+		sectionLabel(list, ("RECENT REPORTS  (%d)"):format(#reports), order)
+		order += 1
+		for index = #reports, 1, -1 do
+			local report = reports[index]
+			if type(report) == "table" then
+				local row = UIKit.Row(list, 48, order)
+				order += 1
+				UIKit.RowLabel(row, ("%s → %s: %s"):format(
+					tostring(report.reporterName or report.reporterUserId or "?"),
+					tostring(report.targetName or report.targetUserId or "?"),
+					tostring(report.reason or "")
+				))
+			end
+		end
+	end
+	sectionLabel(list, "Staff access is checked on the server. Reason limits are enforced there too.", order)
+end
+
+local function renderAnalytics()
+	clearContent()
+	local list = scroll()
+	local snapshot = type(state.analytics) == "table" and state.analytics or {}
+	sectionLabel(list, ("ONLINE: %d  |  UNIQUE SEEN: %d"):format(
+		tonumber(snapshot.online) or 0,
+		#(type(snapshot.uniquePlayers) == "table" and snapshot.uniquePlayers or {})
+	), 1)
+	sectionLabel(list, ("BUCKETS: %d  |  UPDATED: %d"):format(
+		#(type(snapshot.buckets) == "table" and snapshot.buckets or {}),
+		tonumber(snapshot.generatedAt) or 0
+	), 2)
+
+	local refreshRow = UIKit.Row(list, 48, 3)
+	UIKit.RowLabel(refreshRow, "Server-side aggregates only")
+	UIKit.RowButton(refreshRow, "REFRESH", UIKit.Palette.accent, function()
+		task.spawn(function()
+			local result = invoke("TS_AnalyticsRequest")
+			if type(result) == "table" and result.ok then
+				state.analytics = result.snapshot or result
+				rerender()
+			end
+		end)
+	end)
+
+	local entries = {}
+	for key, count in pairs(type(snapshot.totals) == "table" and snapshot.totals or {}) do
+		table.insert(entries, { key = tostring(key), count = tonumber(count) or 0 })
+	end
+	table.sort(entries, function(a, b)
+		return a.count > b.count
+	end)
+
+	local order = 4
+	sectionLabel(list, "TOP EVENTS", order)
+	order += 1
+	for index = 1, math.min(#entries, 16) do
+		local entry = entries[index]
+		local row = UIKit.Row(list, 44, order)
+		order += 1
+		UIKit.RowLabel(row, ("%s  ×%d"):format(entry.key, entry.count))
+	end
+	sectionLabel(list, "Admin view only. No client-supplied metrics are accepted.", order)
+end
+
 local RENDERERS = {
 	bank = renderBank,
 	shop = renderShop,
@@ -760,6 +1026,10 @@ local RENDERERS = {
 	achievements = renderAchievements,
 	minigames = renderMinigame,
 	parkour = renderParkour,
+	battlepass = renderBattlePass,
+	cosmetics = renderCosmetics,
+	moderation = renderModeration,
+	analytics = renderAnalytics,
 }
 
 local TITLES = {
@@ -779,6 +1049,10 @@ local TITLES = {
 	achievements = "ACHIEVEMENTS",
 	minigames = "MINIGAMES",
 	parkour = "SKY PARKOUR",
+	battlepass = "CHRONO PASS",
+	cosmetics = "COSMETICS",
+	moderation = "MODERATION",
+	analytics = "LIVE OPS",
 }
 
 rerender = function()
@@ -884,6 +1158,38 @@ function Panels.Open(kind: string)
 				rerender()
 			end
 		end)
+	elseif kind == "battlepass" then
+		task.spawn(function()
+			local result = invoke("TS_BattlePassAction", { action = "status" })
+			if type(result) == "table" and result.ok then
+				state.battlePass = result
+				rerender()
+			end
+		end)
+	elseif kind == "cosmetics" then
+		task.spawn(function()
+			local result = invoke("TS_CosmeticsAction", { action = "catalog" })
+			if type(result) == "table" and result.ok then
+				state.cosmetics = result.catalog or {}
+				rerender()
+			end
+		end)
+	elseif kind == "moderation" then
+		task.spawn(function()
+			local result = invoke("TS_ModerationAction", { action = "status" })
+			if type(result) == "table" and result.ok then
+				state.moderation = result.status or result
+				rerender()
+			end
+		end)
+	elseif kind == "analytics" then
+		task.spawn(function()
+			local result = invoke("TS_AnalyticsRequest")
+			if type(result) == "table" and result.ok then
+				state.analytics = result.snapshot or result
+				rerender()
+			end
+		end)
 	end
 end
 
@@ -916,7 +1222,8 @@ function Panels.SetProfile(profile)
 		end
 	end
 	if currentKind == "shop" or currentKind == "bank" or currentKind == "prestige"
-		or currentKind == "settings" or currentKind == "swords" or currentKind == "robux" then
+		or currentKind == "settings" or currentKind == "swords" or currentKind == "robux"
+		or currentKind == "battlepass" or currentKind == "cosmetics" then
 		rerender()
 	end
 end
@@ -1037,6 +1344,58 @@ end
 function Panels.SetParkour(payload)
 	state.parkour = payload
 	if currentKind == "parkour" then
+		rerender()
+	end
+end
+
+function Panels.SetBattlePass(payload)
+	if type(payload) ~= "table" then
+		return
+	end
+	state.battlePass = payload
+	if currentKind == "battlepass" then
+		rerender()
+	end
+end
+
+function Panels.SetCosmetics(payload)
+	if type(payload) ~= "table" then
+		return
+	end
+	state.cosmetics = payload.catalog or payload
+	if currentKind == "cosmetics" then
+		rerender()
+	end
+end
+
+function Panels.SetModeration(payload)
+	if type(payload) ~= "table" then
+		return
+	end
+	if payload.action == "status" then
+		state.moderation = payload.status or payload
+	elseif payload.action == "warn" then
+		feedback("Staff warning: " .. tostring(payload.reason or ""), "danger")
+	elseif payload.action == "report_received" then
+		feedback("Report received. Staff can review it.", "announcement")
+	elseif payload.action == "report" and type(payload.report) == "table" then
+		state.moderation = state.moderation or {}
+		state.moderation.reports = state.moderation.reports or {}
+		table.insert(state.moderation.reports, payload.report)
+	else
+		state.moderation = payload
+	end
+	if currentKind == "moderation" then
+		rerender()
+	end
+end
+
+function Panels.SetAnalytics(payload)
+	if type(payload) ~= "table" then
+		return
+	end
+	state.analytics = payload.snapshot or payload
+	if currentKind == "analytics" then
 		rerender()
 	end
 end

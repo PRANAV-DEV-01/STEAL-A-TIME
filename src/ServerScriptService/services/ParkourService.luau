@@ -10,6 +10,13 @@ local finishPart = nil
 local connections = {}
 local started = false
 
+local function trackAnalytics(player: Player, category: string, action: string, value: number?)
+	local analytics = ctxData.Services.AnalyticsService
+	if analytics and type(analytics.Track) == "function" then
+		pcall(analytics.Track, player, category, action, value)
+	end
+end
+
 -- pcall(f, arg1, arg2): never pcall(obj.Method, obj, ...) here.
 local function safeCall(fn, ...)
 	if type(fn) ~= "function" then
@@ -170,6 +177,7 @@ local function onFinish(player: Player)
 		profile.stats = {}
 	end
 	profile.stats.parkour = (profile.stats.parkour or 0) + 1
+	trackAnalytics(player, "parkour", "complete", banked)
 	profile.parkourBest = math.max(tonumber(profile.parkourBest) or 0, finite(cfg.CheckpointCount, 0))
 	if type(profile.badges) ~= "table" then
 		profile.badges = {}

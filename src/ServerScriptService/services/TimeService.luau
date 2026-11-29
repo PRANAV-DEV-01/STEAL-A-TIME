@@ -65,7 +65,7 @@ local function rewardMultiplier(player: Player): number
 	return multiplier * (1 + friendBoost + groupBonus)
 end
 
-function TimeService.AwardXp(player: Player, amount: number)
+function TimeService.AwardXp(player: Player, amount: number, skipBattlePass: boolean?)
 	if type(amount) ~= "number" or amount <= 0 then
 		return
 	end
@@ -82,6 +82,16 @@ function TimeService.AwardXp(player: Player, amount: number)
 	end
 	profile.level = level
 	ctxData.Services.ProfileService.SetDirty(player)
+
+	-- Battle-pass progress mirrors normal XP at a configured share.
+	if not skipBattlePass then
+		local battlePassConfig = ctxData.Config.BattlePass
+		local share = battlePassConfig and battlePassConfig.XpShare or 0
+		local passXp = math.floor(amount * share)
+		if passXp > 0 then
+			call("BattlePassService", "TrackXp", player, passXp)
+		end
+	end
 end
 
 local function handleZoneEntry(player: Player, zone, userId: number)

@@ -1,5 +1,6 @@
 local BalanceConfig = require(script.Parent.Config.BalanceConfig)
 local GameConfig = require(script.Parent.Config.GameConfig)
+local BattlePassConfig = require(script.Parent.Config.BattlePassConfig)
 
 local ProfileSchema = {
 	SchemaVersion = 3,
@@ -31,6 +32,8 @@ local LIMITS = {
 	bestKillStreak = { min = 0, max = 1000000, fallback = 0 },
 	robuxSpent = { min = 0, max = 1000000000, fallback = 0 },
 	lastCombatAt = { min = 0, max = 10000000000, fallback = 0 },
+	battlePassXp = { min = 0, max = 1000000000, fallback = 0 },
+	battlePassLevel = { min = 1, max = BattlePassConfig.MaxLevel, fallback = 1 },
 }
 
 function ProfileSchema.Default()
@@ -70,6 +73,11 @@ function ProfileSchema.Default()
 		bestKillStreak = 0,
 		robuxSpent = 0,
 		lastCombatAt = 0,
+		battlePassSeason = BattlePassConfig.SeasonId,
+		battlePassXp = 0,
+		battlePassLevel = 1,
+		battlePassClaimed = {},
+		battlePassPremium = false,
 		stats = { steals = 0, kills = 0, deaths = 0, heists = 0, purchases = 0, trades = 0, prestiges = 0, crates = 0, minigames = 0, parkour = 0 },
 		settings = { music = true, sfx = true, showTutorial = true, screenShake = true, particles = true },
 	}
@@ -228,6 +236,12 @@ function ProfileSchema.Sanitize(loaded: any)
 		bestKillStreak = math.floor(sanitizeNumber(loaded.bestKillStreak, LIMITS.bestKillStreak)),
 		robuxSpent = sanitizeNumber(loaded.robuxSpent, LIMITS.robuxSpent),
 		lastCombatAt = math.floor(sanitizeNumber(loaded.lastCombatAt, LIMITS.lastCombatAt)),
+		battlePassSeason = type(loaded.battlePassSeason) == "string"
+			and string.sub(loaded.battlePassSeason, 1, 32) or BattlePassConfig.SeasonId,
+		battlePassXp = sanitizeNumber(loaded.battlePassXp, LIMITS.battlePassXp),
+		battlePassLevel = math.floor(sanitizeNumber(loaded.battlePassLevel, LIMITS.battlePassLevel)),
+		battlePassClaimed = sanitizeNumberTable(loaded.battlePassClaimed, BattlePassConfig.MaxLevel * 2, 1),
+		battlePassPremium = loaded.battlePassPremium == true,
 		stats = type(loaded.stats) == "table" and loaded.stats or def.stats,
 		settings = sanitizeSettings(loaded.settings),
 	}
@@ -311,6 +325,11 @@ function ProfileSchema.Snapshot(profile: any)
 		killStreak = math.floor(profile.killStreak or 0),
 		bestKillStreak = math.floor(profile.bestKillStreak or 0),
 		robuxSpent = math.floor(profile.robuxSpent or 0),
+		battlePassSeason = profile.battlePassSeason or BattlePassConfig.SeasonId,
+		battlePassXp = math.floor(profile.battlePassXp or 0),
+		battlePassLevel = profile.battlePassLevel or 1,
+		battlePassClaimed = profile.battlePassClaimed or {},
+		battlePassPremium = profile.battlePassPremium == true,
 		stats = profile.stats or {},
 		settings = profile.settings or {},
 	}

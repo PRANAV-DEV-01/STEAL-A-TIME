@@ -2,6 +2,13 @@ local ShopService = {}
 
 local ctxData
 
+local function trackAnalytics(player: Player, category: string, action: string, value: number?)
+	local analytics = ctxData.Services.AnalyticsService
+	if analytics and type(analytics.Track) == "function" then
+		pcall(analytics.Track, player, category, action, value)
+	end
+end
+
 local function feedback(player: Player, text: string, kind: string)
 	ctxData.Remotes.Get("TS_Feedback"):FireClient(player, { text = text, kind = kind })
 end
@@ -129,6 +136,7 @@ local function handlePurchase(player: Player, payload: any)
 	end
 
 	ctxData.Services.ProfileService.Sync(player)
+	trackAnalytics(player, "purchase", kind, cost or 0)
 	feedback(player, message .. (cost and ("  (-%ds)"):format(cost) or ""), "announcement")
 
 	local tutorial = ctxData.Services.TutorialService

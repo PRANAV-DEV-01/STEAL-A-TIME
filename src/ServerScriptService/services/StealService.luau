@@ -6,6 +6,13 @@ local ctxData
 local cooldowns = {}
 local session = {}
 
+local function trackAnalytics(player: Player, category: string, action: string, value: number?)
+	local analytics = ctxData.Services.AnalyticsService
+	if analytics and type(analytics.Track) == "function" then
+		pcall(analytics.Track, player, category, action, value)
+	end
+end
+
 local function playerRoot(player: Player)
 	local character = player.Character
 	if not character then
@@ -178,6 +185,7 @@ local function tryNpcSteal(player: Player, pillarId: string, targetKey: string)
 	profile.stats.steals = (profile.stats.steals or 0) + 1
 	callService("DailyService", "TrackQuest", player, "steals", 1)
 	ctxData.Services.TimeService.AwardXp(player, ctxData.Config.Balance.XpPerStealNPC * (playerZone.xpMultiplier or 1))
+	trackAnalytics(player, "steal", "npc", taken)
 	ctxData.Services.ProfileService.SetDirty(player)
 	if ctxData.Services.LeaderboardService then
 		ctxData.Services.LeaderboardService.Submit("totalTimeStolen", player, profile.totalTimeStolen)
@@ -271,6 +279,8 @@ local function tryPvPSteal(player: Player, victimUserId: string, targetKey: stri
 	callService("DailyService", "TrackQuest", player, "steals", 1)
 	profile.lastCombatAt = os.time()
 	ctxData.Services.TimeService.AwardXp(player, ctxData.Config.Balance.XpPerStealPvP * (playerZone.xpMultiplier or 1))
+	trackAnalytics(player, "steal", "pvp", reward)
+	trackAnalytics(victim, "steal", "victim", reward)
 	ctxData.Services.ProfileService.SetDirty(player)
 	if ctxData.Services.LeaderboardService then
 		ctxData.Services.LeaderboardService.Submit("totalTimeStolen", player, profile.totalTimeStolen)

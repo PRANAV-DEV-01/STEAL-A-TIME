@@ -10,6 +10,13 @@ local lastSpin = {}
 local orbFolder = nil
 local started = false
 
+local function trackAnalytics(player: Player, category: string, action: string, value: number?)
+	local analytics = ctxData.Services.AnalyticsService
+	if analytics and type(analytics.Track) == "function" then
+		pcall(analytics.Track, player, category, action, value)
+	end
+end
+
 -- pcall(f, arg1, arg2): never pcall(obj.Method, obj, ...) here.
 local function safeCall(fn, ...)
 	if type(fn) ~= "function" then
@@ -178,6 +185,7 @@ local function handleOrbTouched(round, orb, hit)
 	end
 	profile.stats.minigames = (profile.stats.minigames or 0) + 1
 	profile.minigameWins = (profile.minigameWins or 0) + 1
+	trackAnalytics(player, "minigame", "orbRush", granted)
 	profileService.SetDirty(player)
 
 	sendUpdate(player)
@@ -337,6 +345,7 @@ local function luckySpin(player: Player, payload: any)
 	ctxData.Services.TimeService.AwardTime(player, reward)
 	ctxData.Services.ProfileService.SetDirty(player)
 	ctxData.Services.BankService.SendUpdate(player)
+	trackAnalytics(player, "minigame", "luckySpin", reward)
 	sendUpdate(player)
 	ctxData.Remotes.Get("TS_Feedback"):FireClient(player, {
 		text = ("LUCKY SPIN x%s"):format(tostring(multiplier)),

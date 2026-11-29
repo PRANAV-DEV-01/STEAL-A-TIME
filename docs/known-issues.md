@@ -31,9 +31,10 @@ Status map: ✅ fixed · 🟨 open/implemented-needs-verification · ⬜ planned
   gangs fall back to memory. Planned: batching and retry/backoff. Opened: 2026-11-10.
 
 - `KI-007` — 🟨 Gameplay interactions remain unexercised by the agent. The
-  2026-11-29 Studio run verified boot only; no player button, remote request,
-  purchase, death, or second-client path was driven. Impact: logic bugs may
-  remain after boot. Workaround: run sections C–I of `testing-checklist.md`.
+  2026-11-29 Studio runs verified boot only (32 services, then 36 services);
+  no player button, remote request, purchase, death, claim, staff action,
+  analytics refresh, or second-client path was driven. Impact: logic bugs may
+  remain after boot. Workaround: run sections C–K of `testing-checklist.md`.
   Opened: 2026-11-29.
 
 - `KI-008` — ⛔ All Robux product, gamepass, badge and group IDs are `0`.
@@ -57,7 +58,38 @@ Status map: ✅ fixed · 🟨 open/implemented-needs-verification · ⬜ planned
   `SecretsUtils`). These are not game Lua errors and are excluded from boot
   verification. Opened: 2026-11-29.
 
+- `KI-012` — ⛔ `BattlePassPremium` remains locked because its product ID is
+  `0`. Impact: premium reward track cannot be unlocked or tested until a real
+  Robux product is configured and a receipt is verified. Workaround: free track
+  is playable; configure the product before publishing. Opened: 2026-11-29.
+
+- `KI-013` — ⛔ `ModerationConfig.AdminUserIds` is empty, `GroupId` is `0`, and
+  `AdminMinRole` is `255`. Impact: staff panels and analytics dashboard are
+  inaccessible in a normal session; only boot was verified. Workaround: set
+  staff IDs/group rank before a published staff test. Opened: 2026-11-29.
+
+- `KI-014` — 🟨 Unpublished Studio warns `DataStore unavailable` when
+  `ModerationService` looks up bans. Impact: ban persistence cannot be tested
+  locally; the warning is not a Lua error. Workaround: publish or use a
+  DataStore-enabled test server. Opened: 2026-11-29.
+
+- `KI-015` — 🟨 Battle-pass claims, cosmetic purchases/equips, reports, staff
+  actions and analytics refresh were not driven by a player. Impact: only boot
+  and server-handler existence are verified. Workaround: exercise section K of
+  `testing-checklist.md` with a client. Opened: 2026-11-29.
+
 ## Recently fixed
+
+- ✅ `2026-11-29` — **Battle-pass `track`/`trackName` collision.** Local
+  `track` shadowed the tracking helper and could break premium claims. Renamed
+  the helper to `trackEvent` and the payload value to `trackName`.
+
+- ✅ `2026-11-29` — **Merged battle-pass claim flags.** Free and premium rewards
+  on one tier shared a single key. Claims now use `tier_free` /
+  `tier_premium`, with a 24-entry sanitizer cap.
+
+- ✅ `2026-11-29` — **Stale premium display after season change.** Season reset
+  now clears the premium flag in the client-facing pass view.
 
 - ✅ `2026-11-29` — **Invalid `Players.CharacterRemoving` connection.**
   `OverheadTagService` and `ParkourService` failed to start because that event

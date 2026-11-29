@@ -238,6 +238,30 @@ Remotes.Get("TS_QuickReturnState").OnClientEvent:Connect(function(payload)
 	end
 end)
 
+Remotes.Get("TS_BattlePassUpdate").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		panels.SetBattlePass(payload)
+	end
+end)
+
+Remotes.Get("TS_CosmeticsUpdate").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		panels.SetCosmetics(payload)
+	end
+end)
+
+Remotes.Get("TS_ModerationUpdate").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		panels.SetModeration(payload)
+	end
+end)
+
+Remotes.Get("TS_AnalyticsUpdate").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		panels.SetAnalytics(payload)
+	end
+end)
+
 -- Ask the server for the current snapshot (events may have fired before this script connected).
 task.spawn(function()
 	for _ = 1, 10 do

@@ -6,6 +6,13 @@ local ctxData
 local sessions = {}
 local playerSession = {}
 
+local function trackAnalytics(player: Player, category: string, action: string, value: number?)
+	local analytics = ctxData.Services.AnalyticsService
+	if analytics and type(analytics.Track) == "function" then
+		pcall(analytics.Track, player, category, action, value)
+	end
+end
+
 local function keyFor(a: number, b: number)
 	if a < b then
 		return tostring(a) .. "_" .. tostring(b)
@@ -95,6 +102,8 @@ local function execute(session)
 	profileB.bankedTime = profileB.bankedTime - offerB + offerA
 	profileA.stats.trades = (profileA.stats.trades or 0) + 1
 	profileB.stats.trades = (profileB.stats.trades or 0) + 1
+	trackAnalytics(playerA, "trade", "complete", offerB)
+	trackAnalytics(playerB, "trade", "complete", offerA)
 
 	ctxData.Services.ProfileService.SetDirty(playerA)
 	ctxData.Services.ProfileService.SetDirty(playerB)

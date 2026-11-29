@@ -116,6 +116,16 @@ local function finishGrant(player: Player)
 	end
 end
 
+local function grantBattlePassPremium(player: Player)
+	local battlePass = ctxData.Services.BattlePassService
+	if battlePass and type(battlePass.GrantPremium) == "function" then
+		local ok, err = pcall(battlePass.GrantPremium, player, "purchase")
+		if not ok then
+			warnf("GrantPremium failed: %s", tostring(err))
+		end
+	end
+end
+
 local function applyProduct(player: Player, profile, entry)
 	local def = entry.def
 	local cap = ctxData.ProfileSchema.BankCap(profile)
@@ -145,6 +155,10 @@ local function applyProduct(player: Player, profile, entry)
 	-- Prices must come from config, never from the client or a guessed value.
 	local price = ctxData.Validation.NormalizeFiniteNumber(def.priceRobux, 0, ROBUX_SPENT_MAX, 0)
 	profile.robuxSpent = math.min(ROBUX_SPENT_MAX, (tonumber(profile.robuxSpent) or 0) + price)
+
+	if def.grant == "battlePassPremium" then
+		grantBattlePassPremium(player)
+	end
 end
 
 local function applyGamePass(player: Player, profile, entry)

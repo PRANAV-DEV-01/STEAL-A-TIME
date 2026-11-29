@@ -6,6 +6,13 @@ local ctxData
 local comebackUntil = {}
 local ragdollJoints = {}
 
+local function trackAnalytics(player: Player, category: string, action: string, value: number?)
+	local analytics = ctxData.Services.AnalyticsService
+	if analytics and type(analytics.Track) == "function" then
+		pcall(analytics.Track, player, category, action, value)
+	end
+end
+
 function TimeDeathService.Start(ctx)
 	ctxData = ctx
 	return true
@@ -183,6 +190,7 @@ function TimeDeathService.HandleCombatDeath(victim: Player, killer: Player?)
 				ctxData.Services.ProfileService.SetDirty(killer)
 				ctxData.Services.TimeService.AwardTime(killer, math.floor(activeReward))
 				ctxData.Services.TimeService.AwardXp(killer, ctxData.Config.Balance.XpPerKill)
+				trackAnalytics(killer, "combat", "kill", math.floor(activeReward))
 				ctxData.Services.BankService.SendUpdate(killer)
 				ctxData.Services.ProfileService.Sync(killer)
 
@@ -206,6 +214,7 @@ function TimeDeathService.HandleCombatDeath(victim: Player, killer: Player?)
 			color = ctxData.Config.Combat.KillEffects.Color,
 		})
 		ctxData.Remotes.Get("TS_TimeUp"):FireClient(victim)
+		trackAnalytics(victim, "combat", "death", lostTime)
 	end)
 
 	if not ok then

@@ -6,16 +6,18 @@
 
 ## Verified on 2026-11-29
 
-- ✅ `luau-compile --null src` passes: 11 KLOC → 314 KB bytecode.
+- ✅ `luau-compile --null src` passes: 13 KLOC → 370 KB bytecode.
 - ✅ `rojo build default.project.json --output game.rbxl` passes.
 - ✅ `luau-analyze src` reports only unknown Roblox globals/types.
 - ✅ Fresh Studio Play from the rebuilt `game.rbxl` reached:
-  - 32 service `started` lines
+  - 36 service `started` lines (including `WorldBuilder`)
   - `[[TimeSanctuary]] bootstrap complete`
   - `[TimeSanctuary] client bootstrap ready`
   - no `failed to start`, `Stack Begin`, or `attempt to` lines
 - ✅ Evidence log:
-  `C:\Users\Asus\AppData\Local\Roblox\logs\0.748.0.7481526_20261129T151959Z_Studio_029C2_last.log`
+  `C:\Users\Asus\AppData\Local\Roblox\logs\0.748.0.7481526_20261129T161120Z_Studio_6BB20_last.log`
+- 🟨 Unpublished Studio logs `ModerationService: DataStore unavailable`; the
+  ban store needs a published place. This is not a Lua error.
 - 🟨 That Play run did **not** exercise player inputs, combat, purchases,
   DataStores, or a second client. Those rows stay pending below.
 
@@ -74,6 +76,14 @@
 - 🟨 `CombatLogService` — disconnect grace and server penalty.
 - 🟨 `MinigameService` — Orb Rush and Lucky Spin.
 - 🟨 `ParkourService` — checkpoint attempts and capped rewards.
+- 🟨 `BattlePassService` — 12-tier season, separate free/premium claims,
+  server-only rewards, and XP feed from `TimeService.AwardXp`.
+- 🟨 `CosmeticsService` — banked-time catalog, ownership/equip validation and
+  server-attached cosmetic-only visuals.
+- 🟨 `ModerationService` — server-side reports, admin checks, warns/kicks/bans
+  and a DataStore ban store; staff identities never replicate to clients.
+- 🟨 `AnalyticsService` — in-memory aggregate telemetry, admin-only request and
+  dashboard pushes; no client-supplied metric values.
 
 ## Progression, character and safety
 
@@ -96,7 +106,9 @@
   DataStore-enabled test with real clients.
 - ⛔ Screenshot images cannot be model-read in this environment, so no
   visual UI claim is made from PNGs.
-- ⬜ Battle pass, cosmetics shop, moderation tooling, analytics (not coded).
+- 🟨 Battle pass, cosmetics shop, moderation tooling and analytics are coded,
+  boot in Studio, and have server validation/rate limits. Their player-facing
+  flows remain unverified; premium and staff routes need published IDs.
 
 ## Verification ledger (append-only)
 
@@ -106,3 +118,7 @@
 - `2026-11-29` — quest claims wired; `CharacterRemoving`, `rerender`, and
   `configRagdollDelay` ordering bugs fixed. Fresh Studio Play boots all
   32 services with no game Lua errors. Gameplay interactions still pending.
+- `2026-11-29` — battle pass, cosmetics, moderation and analytics added.
+  Fixed battle-pass `track`/`trackName` collision, season-premium display, and
+  merged free/premium claim flags. Fresh Studio Play boots all 36 services
+  with no game Lua errors. Player flows remain unverified.

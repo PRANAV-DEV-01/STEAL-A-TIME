@@ -72,6 +72,13 @@ local MonetizationConfig = {
 			name = "Streak Restore",
 			streakBonus = 1,
 		},
+		BattlePassPremium = {
+			id = 0,
+			name = "Chrono Pass Premium",
+			description = "Unlocks the premium battle-pass reward track.",
+			priceRobux = 0,
+			grant = "battlePassPremium",
+		},
 	},
 
 	-- Conversion is display-only until real product IDs are configured.

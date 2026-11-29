@@ -2,6 +2,13 @@ local DailyService = {}
 
 local ctxData
 
+local function trackAnalytics(player: Player, category: string, action: string, value: number?)
+	local analytics = ctxData.Services.AnalyticsService
+	if analytics and type(analytics.Track) == "function" then
+		pcall(analytics.Track, player, category, action, value)
+	end
+end
+
 local function utcDate(offsetSeconds: number?)
 	return os.date("!%Y-%m-%d", os.time() + (offsetSeconds or 0))
 end
@@ -134,6 +141,7 @@ local function claimQuest(player: Player, payload)
 		ctxData.Services.BankService.SendUpdate(player)
 	end
 	sendQuestUpdate(player)
+	trackAnalytics(player, "claim", "quest", def.banked)
 	ctxData.Remotes.Get("TS_Feedback"):FireClient(player, {
 		text = ("Quest complete: +%ds banked, +%d XP"):format(def.banked, def.xp),
 		kind = "steal",
@@ -215,6 +223,7 @@ local function claim(player: Player)
 
 	ctxData.Remotes.Get("TS_Feedback"):FireClient(player, { text = message, kind = "steal" })
 	sendUpdate(player)
+	trackAnalytics(player, "claim", "daily", profile.dailyStreak)
 
 	return { ok = true, message = message, cycle = cycle }
 end

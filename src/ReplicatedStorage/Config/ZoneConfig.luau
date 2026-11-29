@@ -273,6 +273,10 @@ local ZoneConfig = {
 		{ action = "achievements", label = "ACHIEVEMENTS", position = Vector3.new(-60, 1, -100), color = Color3.fromRGB(255, 230, 140) },
 		{ action = "tutorial", label = "TUTORIAL", position = Vector3.new(0, 1, -120), color = Color3.fromRGB(160, 220, 255) },
 		{ action = "settings", label = "SETTINGS", position = Vector3.new(0, 1, -160), color = Color3.fromRGB(200, 200, 200) },
+		{ action = "battlepass", label = "CHRONO PASS", position = Vector3.new(-60, 1, 140), color = Color3.fromRGB(245, 158, 11) },
+		{ action = "cosmetics", label = "COSMETICS", position = Vector3.new(60, 1, 140), color = Color3.fromRGB(220, 120, 255) },
+		{ action = "moderation", label = "MODERATION", position = Vector3.new(-60, 1, -140), color = Color3.fromRGB(255, 100, 100) },
+		{ action = "analytics", label = "LIVE OPS", position = Vector3.new(60, 1, -140), color = Color3.fromRGB(100, 220, 255) },
 	},
 
 	HubSpawnPoints = {

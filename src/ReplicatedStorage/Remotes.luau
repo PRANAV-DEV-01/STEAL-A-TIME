@@ -36,6 +36,10 @@ local Catalog = {
 		"TS_ParkourUpdate",
 		"TS_CombatLogNotice",
 		"TS_QuickReturnState",
+		"TS_BattlePassUpdate",
+		"TS_CosmeticsUpdate",
+		"TS_ModerationUpdate",
+		"TS_AnalyticsUpdate",
 	},
 	UnreliableEvents = {
 		"TS_StealRequest",
@@ -66,6 +70,10 @@ local Catalog = {
 		"TS_QuestClaim",
 		"TS_EconomyRequest",
 		"TS_ParkourRequest",
+		"TS_BattlePassAction",
+		"TS_CosmeticsAction",
+		"TS_ModerationAction",
+		"TS_AnalyticsRequest",
 	},
 }
 

@@ -13,6 +13,8 @@ ctx.Config = {
 	Social = SharedLoader.Get("Config", "SocialConfig"),
 	Combat = SharedLoader.Get("Config", "CombatConfig"),
 	Monetization = SharedLoader.Get("Config", "MonetizationConfig"),
+	BattlePass = SharedLoader.Get("Config", "BattlePassConfig"),
+	Cosmetics = SharedLoader.Get("Config", "CosmeticsConfig"),
 }
 ctx.Remotes = SharedLoader.GetRoot("Remotes")
 ctx.Validation = SharedLoader.GetRoot("Validation")
@@ -62,6 +64,10 @@ local ServiceNames = {
 	"OverheadTagService",
 	"MinigameService",
 	"ParkourService",
+	"CosmeticsService",
+	"BattlePassService",
+	"AnalyticsService",
+	"ModerationService",
 }
 
 for _, name in ServiceNames do
@@ -79,12 +85,15 @@ local StartOrder = {
 	"ZoneService",
 	"NpcTimeSourceService",
 	"ProfileService",
+	"AnalyticsService",
+	"CosmeticsService",
 	"EconomyService",
 	"FriendBoostService",
 	"TimeService",
 	"TimeDeathService",
 	"StealService",
 	"SwordService",
+	"BattlePassService",
 	"CrateService",
 	"TeleportService",
 	"BankService",
@@ -108,6 +117,7 @@ local StartOrder = {
 	"MinigameService",
 	"ParkourService",
 	"AchievementService",
+	"ModerationService",
 }
 
 for _, name in StartOrder do

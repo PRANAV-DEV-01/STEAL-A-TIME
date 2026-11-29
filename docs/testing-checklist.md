@@ -6,24 +6,27 @@ Status legend: ⬜ not started · 🟨 implemented, not yet run · ✅ passed ·
 > expected result (output log line, visible behavior, or remote round-trip).
 
 Evidence for this pass: log
-`C:\Users\Asus\AppData\Local\Roblox\logs\0.748.0.7481526_20261129T151959Z_Studio_029C2_last.log`
-— fresh Studio Play started at `2026-11-29T15:20:37Z`.
+`C:\Users\Asus\AppData\Local\Roblox\logs\0.748.0.7481526_20261129T161120Z_Studio_6BB20_last.log`
+— fresh Studio Play started at `2026-11-29T16:11:51Z` via
+`StudioTestService:ExecutePlayModeAsync` and left after ~25s.
 
 ## A. Build verification (must always pass)
 
 - ✅ `rojo build default.project.json --output game.rbxl` exits 0.
-- ✅ `luau-compile --null src` exits 0 (11 KLOC → 314 KB bytecode).
+- ✅ `luau-compile --null src` exits 0 (13 KLOC → 370 KB bytecode).
 - ✅ `luau-analyze src` has no diagnostics beyond unknown Roblox globals/types.
 - ⬜ `rojo serve` connects from Studio plugin (live sync smoke test).
 
 ## B. Boot
 
 - ✅ Server output prints `[[TimeSanctuary]] bootstrap complete` and one
-  `started` line for each of 32 services.
+  `started` line for each of 36 services (including `WorldBuilder`).
 - ✅ No duplicate service start and no circular require error in the run above.
 - ✅ No `failed to start`, `Stack Begin`, or `attempt to` game Lua errors in the
   run above.
-- 🟨 No error spam over a full 5-minute idle session (only ~35s observed).
+- 🟨 Unpublished Studio warns that DataStore is unavailable; this is expected
+  and is not a game Lua error. It comes from `ModerationService` ban lookup.
+- 🟨 No error spam over a full 5-minute idle session (only ~25s observed).
 
 ## C. Core loop (hub → steal → return → upgrade)
 
@@ -98,6 +101,21 @@ Evidence for this pass: log
 - ✅ Both decks contain exactly 10 slides.
 - ✅ Browser DOM check found no element outside the 1000×700 viewport.
 - 🟨 Human visual review still recommended before presenting.
+
+## K. Battle pass, cosmetics, moderation, analytics (new pass)
+
+- 🟨 New services boot in the evidence log: `AnalyticsService`,
+  `CosmeticsService`, `BattlePassService`, `ModerationService`.
+- 🟨 Free and premium battle-pass claims use separate `tier_free` /
+  `tier_premium` keys; the profile sanitizer caps 24 claim entries.
+- 🟨 `TS_BattlePassAction`, `TS_CosmeticsAction`, `TS_ModerationAction` and
+  `TS_AnalyticsRequest` have server-only handlers and configured rate buckets.
+- 🟨 Client panels consume `TS_BattlePassUpdate`, `TS_CosmeticsUpdate`,
+  `TS_ModerationUpdate` and `TS_AnalyticsUpdate`.
+- ⛔ Premium claims need a real product ID; staff tools and the live dashboard
+  need configured admin IDs/group rank and a player-driven/published test.
+- 🟨 Cosmetic purchase/equip, pass claims, reports and analytics refresh were
+  not driven by a player in this Studio run.
 
 ## Reproduction steps (new builds)
 

@@ -10,6 +10,13 @@ local store
 local dirty = false
 local started = false
 
+local function trackAnalytics(player: Player, category: string, action: string, value: number?)
+	local analytics = ctxData.Services.AnalyticsService
+	if analytics and type(analytics.Track) == "function" then
+		pcall(analytics.Track, player, category, action, value)
+	end
+end
+
 local function getStore()
 	if store then
 		return store
@@ -173,6 +180,7 @@ local function handleCreate(player: Player, profile, payload)
 		ctxData.Services.BankService.SendUpdate(player)
 	end
 	dirty = true
+	trackAnalytics(player, "gang", "create", cfg.CreateCost)
 	return true, nil, gang
 end
 
@@ -192,6 +200,7 @@ local function handleDeposit(player: Player, profile, payload)
 	profile.bankedTime -= amount
 	gang.bank += amount
 	dirty = true
+	trackAnalytics(player, "gang", "deposit", amount)
 
 	ctxData.Services.ProfileService.SetDirty(player)
 	ctxData.Services.ProfileService.Sync(player)

@@ -7,13 +7,18 @@ local BalanceConfig = {
 	ComebackFlatBonus = 15,
 	ComebackWindow = 300,
 
-	MaximumStolenTimePerStealNPC = 40,
-	MaximumStolenTimePerStealPvP = 15,
+	MaximumStolenTimePerStealNPC = 60,
+	MaximumStolenTimePerStealPvP = 40,
 	PvPStealFraction = 0.20,
+	XpPerStealNPC = 8,
+	XpPerStealPvP = 14,
+	XpPerSecondOutside = 1,
+	XpPerKill = 30,
+	XpPerLevelBase = 120,
 
-	DefaultBankCap = 300,
-	BankCapLevels = { 300, 600, 1000, 1500 },
-	BankCapCosts = { 0, 500, 900, 1500 },
+	DefaultBankCap = 500,
+	BankCapLevels = { 500, 1000, 2000, 4000, 8000 },
+	BankCapCosts = { 0, 400, 900, 1800, 3600 },
 
 	OfflineEarningsFractionPerHour = 0.05,
 	OfflineEarningsMaxHours = 12,
@@ -53,6 +58,13 @@ local BalanceConfig = {
 		{ day = 5, type = "bank", amount = 120 },
 		{ day = 6, type = "title", title = "Streak Master" },
 		{ day = 7, type = "title", title = "Chrono" },
+	},
+
+	DailyQuests = {
+		{ id = "steals5", type = "steals", target = 5, banked = 60, xp = 40 },
+		{ id = "survive10m", type = "seconds", target = 600, banked = 80, xp = 50 },
+		{ id = "crate1", type = "crates", target = 1, banked = 40, xp = 25 },
+		{ id = "duel1", type = "kills", target = 1, banked = 50, xp = 35 },
 	},
 
 	PrestigeTiers = {

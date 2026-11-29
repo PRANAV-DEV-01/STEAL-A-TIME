@@ -2,7 +2,7 @@ local BalanceConfig = require(script.Parent.Config.BalanceConfig)
 local GameConfig = require(script.Parent.Config.GameConfig)
 
 local ProfileSchema = {
-	SchemaVersion = 2,
+	SchemaVersion = 3,
 	MaxUpgrades = 64,
 	MaxPets = 64,
 	MaxTitles = 64,
@@ -22,6 +22,15 @@ local LIMITS = {
 	lastSeenAt = { min = 0, max = 10000000000, fallback = 0 },
 	lastPrestigeAt = { min = 0, max = 10000000000, fallback = 0 },
 	tutorialStep = { min = 0, max = 6, fallback = 0 },
+	xp = { min = 0, max = 1000000000, fallback = 0 },
+	level = { min = 1, max = 500, fallback = 1 },
+	combatLogDebt = { min = 0, max = GameConfig.MaxActiveTime, fallback = 0 },
+	parkourBest = { min = 0, max = 1000, fallback = 0 },
+	minigameWins = { min = 0, max = 1000000, fallback = 0 },
+	killStreak = { min = 0, max = 1000000, fallback = 0 },
+	bestKillStreak = { min = 0, max = 1000000, fallback = 0 },
+	robuxSpent = { min = 0, max = 1000000000, fallback = 0 },
+	lastCombatAt = { min = 0, max = 10000000000, fallback = 0 },
 }
 
 function ProfileSchema.Default()
@@ -47,7 +56,21 @@ function ProfileSchema.Default()
 		titles = {},
 		tutorialStep = 0,
 		tutorialRewardClaimed = false,
-		stats = { steals = 0, deaths = 0, heists = 0, purchases = 0, trades = 0, prestiges = 0 },
+		xp = 0,
+		level = 1,
+		swords = { [ "ChronoBlade" ] = true },
+		equippedSword = "ChronoBlade",
+		cratePity = {},
+		badges = {},
+		quests = {},
+		combatLogDebt = 0,
+		parkourBest = 0,
+		minigameWins = 0,
+		killStreak = 0,
+		bestKillStreak = 0,
+		robuxSpent = 0,
+		lastCombatAt = 0,
+		stats = { steals = 0, kills = 0, deaths = 0, heists = 0, purchases = 0, trades = 0, prestiges = 0, crates = 0, minigames = 0, parkour = 0 },
 		settings = { music = true, sfx = true, showTutorial = true, screenShake = true, particles = true },
 	}
 end
@@ -88,6 +111,42 @@ local function sanitizePetsTable(value)
 				xp = sanitizeNumber(entry.xp, { min = 0, max = 1000000000, fallback = 0 }),
 				equipped = type(entry.equipped) == "boolean" and entry.equipped or false,
 			}
+		end
+	end
+	return out
+end
+
+local function sanitizeFlagTable(value, maxEntries)
+	local out = {}
+	if type(value) ~= "table" then
+		return out
+	end
+	local count = 0
+	for id, owned in pairs(value) do
+		count += 1
+		if count > maxEntries then
+			break
+		end
+		if type(id) == "string" and owned == true then
+			out[string.sub(id, 1, 48)] = true
+		end
+	end
+	return out
+end
+
+local function sanitizeNumberTable(value, maxEntries, maxValue)
+	local out = {}
+	if type(value) ~= "table" then
+		return out
+	end
+	local count = 0
+	for id, numberValue in pairs(value) do
+		count += 1
+		if count > maxEntries then
+			break
+		end
+		if type(id) == "string" and type(numberValue) == "number" then
+			out[string.sub(id, 1, 48)] = math.clamp(math.floor(numberValue), 0, maxValue)
 		end
 	end
 	return out
@@ -155,6 +214,20 @@ function ProfileSchema.Sanitize(loaded: any)
 		titles = sanitizeStringTable(loaded.titles, ProfileSchema.MaxTitles),
 		tutorialStep = math.floor(sanitizeNumber(loaded.tutorialStep, LIMITS.tutorialStep)),
 		tutorialRewardClaimed = loaded.tutorialRewardClaimed == true,
+		xp = sanitizeNumber(loaded.xp, LIMITS.xp),
+		level = math.floor(sanitizeNumber(loaded.level, LIMITS.level)),
+		swords = sanitizeFlagTable(loaded.swords, ProfileSchema.MaxCosmetics),
+		equippedSword = type(loaded.equippedSword) == "string" and string.sub(loaded.equippedSword, 1, 48) or "ChronoBlade",
+		cratePity = sanitizeNumberTable(loaded.cratePity, 16, 1000),
+		badges = sanitizeFlagTable(loaded.badges, 64),
+		quests = sanitizeNumberTable(loaded.quests, 32, 1000000),
+		combatLogDebt = sanitizeNumber(loaded.combatLogDebt, LIMITS.combatLogDebt),
+		parkourBest = math.floor(sanitizeNumber(loaded.parkourBest, LIMITS.parkourBest)),
+		minigameWins = math.floor(sanitizeNumber(loaded.minigameWins, LIMITS.minigameWins)),
+		killStreak = math.floor(sanitizeNumber(loaded.killStreak, LIMITS.killStreak)),
+		bestKillStreak = math.floor(sanitizeNumber(loaded.bestKillStreak, LIMITS.bestKillStreak)),
+		robuxSpent = sanitizeNumber(loaded.robuxSpent, LIMITS.robuxSpent),
+		lastCombatAt = math.floor(sanitizeNumber(loaded.lastCombatAt, LIMITS.lastCombatAt)),
 		stats = type(loaded.stats) == "table" and loaded.stats or def.stats,
 		settings = sanitizeSettings(loaded.settings),
 	}
@@ -162,11 +235,15 @@ function ProfileSchema.Sanitize(loaded: any)
 	if type(profile.stats) == "table" then
 		for key, limits in pairs({
 			steals = { min = 0, max = 1000000000, fallback = 0 },
+			kills = { min = 0, max = 1000000000, fallback = 0 },
 			deaths = { min = 0, max = 1000000000, fallback = 0 },
 			heists = { min = 0, max = 1000000000, fallback = 0 },
 			purchases = { min = 0, max = 1000000000, fallback = 0 },
 			trades = { min = 0, max = 1000000000, fallback = 0 },
 			prestiges = { min = 0, max = 1000000000, fallback = 0 },
+			crates = { min = 0, max = 1000000000, fallback = 0 },
+			minigames = { min = 0, max = 1000000000, fallback = 0 },
+			parkour = { min = 0, max = 1000000000, fallback = 0 },
 		}) do
 			profile.stats[key] = sanitizeNumber(profile.stats[key], limits)
 		end
@@ -180,6 +257,14 @@ function ProfileSchema.Sanitize(loaded: any)
 			end
 		end
 		profile.equipped = cleaned
+	end
+
+	-- Old profiles predate swords; keep the starter sword available.
+	if not next(profile.swords) then
+		profile.swords.ChronoBlade = true
+	end
+	if not profile.swords[profile.equippedSword] then
+		profile.equippedSword = "ChronoBlade"
 	end
 
 	return profile
@@ -213,6 +298,19 @@ function ProfileSchema.Snapshot(profile: any)
 		prestige = profile.prestige or 0,
 		titles = profile.titles or {},
 		tutorialStep = profile.tutorialStep or 0,
+		xp = math.floor(profile.xp or 0),
+		level = math.floor(profile.level or 1),
+		swords = profile.swords or {},
+		equippedSword = profile.equippedSword or "ChronoBlade",
+		cratePity = profile.cratePity or {},
+		badges = profile.badges or {},
+		quests = profile.quests or {},
+		combatLogDebt = math.floor(profile.combatLogDebt or 0),
+		parkourBest = math.floor(profile.parkourBest or 0),
+		minigameWins = math.floor(profile.minigameWins or 0),
+		killStreak = math.floor(profile.killStreak or 0),
+		bestKillStreak = math.floor(profile.bestKillStreak or 0),
+		robuxSpent = math.floor(profile.robuxSpent or 0),
 		stats = profile.stats or {},
 		settings = profile.settings or {},
 	}

@@ -11,6 +11,8 @@ ctx.Config = {
 	Zones = SharedLoader.Get("Config", "ZoneConfig"),
 	Economy = SharedLoader.Get("Config", "EconomyConfig"),
 	Social = SharedLoader.Get("Config", "SocialConfig"),
+	Combat = SharedLoader.Get("Config", "CombatConfig"),
+	Monetization = SharedLoader.Get("Config", "MonetizationConfig"),
 }
 ctx.Remotes = SharedLoader.GetRoot("Remotes")
 ctx.Validation = SharedLoader.GetRoot("Validation")
@@ -49,6 +51,17 @@ local ServiceNames = {
 	"CharacterService",
 	"AntiCheatService",
 	"SettingsService",
+	"SwordService",
+	"CrateService",
+	"MonetizationService",
+	"SocialVerificationService",
+	"AchievementService",
+	"EconomyService",
+	"FriendBoostService",
+	"CombatLogService",
+	"OverheadTagService",
+	"MinigameService",
+	"ParkourService",
 }
 
 for _, name in ServiceNames do
@@ -57,13 +70,22 @@ end
 
 ctx.Services.WorldBuilder = require(WorldFolder:WaitForChild("WorldBuilder", 15))
 
+-- Rate limits are balance values, so they live in Config like everything else.
+for action, limits in pairs(ctx.Config.Economy.RemoteLimits) do
+	ctx.Services.RateLimiter.SetLimits(action, limits.window, limits.max)
+end
+
 local StartOrder = {
 	"ZoneService",
 	"NpcTimeSourceService",
 	"ProfileService",
+	"EconomyService",
+	"FriendBoostService",
 	"TimeService",
 	"TimeDeathService",
 	"StealService",
+	"SwordService",
+	"CrateService",
 	"TeleportService",
 	"BankService",
 	"ShopService",
@@ -74,17 +96,25 @@ local StartOrder = {
 	"GangService",
 	"TradeService",
 	"EventService",
+	"MonetizationService",
+	"SocialVerificationService",
+	"CombatLogService",
 	"TutorialService",
 	"CharacterService",
 	"AntiCheatService",
 	"SettingsService",
 	"WorldBuilder",
+	"OverheadTagService",
+	"MinigameService",
+	"ParkourService",
+	"AchievementService",
 }
 
 for _, name in StartOrder do
 	local service = ctx.Services[name]
 	if service and service.Start then
-		local ok, err = pcall(service.Start, service, ctx)
+		-- pcall(f, a, b) passes a and b as arguments; Start takes only ctx.
+		local ok, err = pcall(service.Start, ctx)
 		if ok then
 			print(("[%s] %s started"):format(ctx.Config.Game.LogPrefix, name))
 		else

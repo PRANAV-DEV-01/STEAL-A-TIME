@@ -53,17 +53,28 @@ local function buildHub()
 		Parent = hub,
 	})
 
-	cylinder({
-		Name = "Hub_Ring",
-		Size = Vector3.new(0.5, 480, 480),
-		Position = Vector3.new(0, 1.2, 0),
-		Orientation = Vector3.new(0, 0, 90),
-		Anchored = true,
-		Material = Enum.Material.Neon,
-		Color = Color3.fromRGB(64, 200, 255),
-		CanCollide = false,
-		Parent = hub,
-	})
+	-- Glowing rim around the hub. (A solid cylinder here would render as a
+	-- giant cyan disc covering the whole floor, so use four thin strips.)
+	local rimColor = Color3.fromRGB(64, 200, 255)
+	local rimY = 1.2
+	local rimEdges = {
+		{ name = "Hub_Rim_N", size = Vector3.new(500, 0.4, 2), pos = Vector3.new(0, rimY, -249) },
+		{ name = "Hub_Rim_S", size = Vector3.new(500, 0.4, 2), pos = Vector3.new(0, rimY, 249) },
+		{ name = "Hub_Rim_W", size = Vector3.new(2, 0.4, 500), pos = Vector3.new(-249, rimY, 0) },
+		{ name = "Hub_Rim_E", size = Vector3.new(2, 0.4, 500), pos = Vector3.new(249, rimY, 0) },
+	}
+	for _, edge in rimEdges do
+		part({
+			Name = edge.name,
+			Size = edge.size,
+			Position = edge.pos,
+			Anchored = true,
+			Material = Enum.Material.Neon,
+			Color = rimColor,
+			CanCollide = false,
+			Parent = hub,
+		})
+	end
 
 	local function clockTower(name: string, position: Vector3, height: number)
 		cylinder({
@@ -178,6 +189,120 @@ local function zoneColor(zone)
 	return Color3.fromRGB(60, 200, 90)
 end
 
+local function buildParkour(zone, zoneRoot)
+	local config = ctxData.Config.Combat.Parkour
+	local folder = ensureFolder(ctxData.world, "Parkour")
+	local checkpoints = {}
+	local count = math.max(1, config.CheckpointCount)
+
+	for index = 1, count do
+		local angle = ((index - 1) / count) * math.pi * 2
+		local radius = 70 + (index - 1) * 8
+		local position = zone.center + Vector3.new(
+			math.cos(angle) * radius,
+			4 + (index - 1) * 9,
+			math.sin(angle) * radius
+		)
+		table.insert(checkpoints, position)
+
+		local platform = part({
+			Name = "Parkour_Checkpoint_" .. tostring(index),
+			Size = Vector3.new(12, 1, 12),
+			Position = position,
+			Anchored = true,
+			Material = Enum.Material.Neon,
+			Color = Color3.fromRGB(90, 220, 255),
+			Parent = folder,
+		})
+		platform:SetAttribute("TSParkourCheckpoint", index)
+
+		local labelPart = part({
+			Name = "Parkour_Label_" .. tostring(index),
+			Size = Vector3.new(1, 1, 1),
+			Position = position + Vector3.new(0, 3, 0),
+			Anchored = true,
+			Transparency = 1,
+			CanCollide = false,
+			Parent = folder,
+		})
+		local billboard = Instance.new("BillboardGui")
+		billboard.Size = UDim2.new(6, 0, 1.5, 0)
+		billboard.Parent = labelPart
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.new(1, 0, 1, 0)
+		label.BackgroundTransparency = 1
+		label.Text = "CP " .. tostring(index)
+		label.TextColor3 = Color3.fromRGB(120, 240, 255)
+		label.Font = Enum.Font.GothamBold
+		label.TextScaled = true
+		label.Parent = billboard
+	end
+
+	for index = 1, #checkpoints - 1 do
+		local midpoint = (checkpoints[index] + checkpoints[index + 1]) / 2 + Vector3.new(0, 2, 0)
+		part({
+			Name = "Parkour_Step_" .. tostring(index),
+			Size = Vector3.new(7, 1, 7),
+			Position = midpoint,
+			Anchored = true,
+			Material = Enum.Material.Metal,
+			Color = Color3.fromRGB(150, 170, 200),
+			Parent = folder,
+		})
+	end
+
+	local last = checkpoints[#checkpoints]
+	local finishPosition = last + Vector3.new(-60, 9, 60)
+	local finish = part({
+		Name = "Parkour_Finish",
+		Size = Vector3.new(16, 1, 16),
+		Position = finishPosition,
+		Anchored = true,
+		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(255, 215, 90),
+		Parent = folder,
+	})
+	finish:SetAttribute("TSParkourFinish", true)
+
+	local finishSign = part({
+		Name = "Parkour_Finish_Sign",
+		Size = Vector3.new(1, 1, 1),
+		Position = finishPosition + Vector3.new(0, 8, 0),
+		Anchored = true,
+		Transparency = 1,
+		CanCollide = false,
+		Parent = folder,
+	})
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.new(14, 0, 3, 0)
+	billboard.Parent = finishSign
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.BackgroundTransparency = 1
+	label.Text = "SUMMIT SWORD"
+	label.TextColor3 = Color3.fromRGB(255, 230, 140)
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Parent = billboard
+
+	-- Visual start arrow at the arrival pad.
+	local start = part({
+		Name = "Parkour_Start",
+		Size = Vector3.new(14, 0.4, 14),
+		Position = Vector3.new(zone.padSpawn.X, zone.center.Y + 2.6, zone.padSpawn.Z),
+		Anchored = true,
+		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(80, 255, 180),
+		CanCollide = false,
+		Parent = folder,
+	})
+	start:SetAttribute("TSParkourStart", true)
+
+	-- zoneRoot is passed for future linking; parts live in the shared folder so
+	-- ParkourService can find them without depending on generated folder names.
+	_ = zoneRoot
+end
+
 local function buildZones()
 	local zones = ctxData.Config.Zones
 	local zoneFolder = ensureFolder(ctxData.world, "Zones")
@@ -228,11 +353,73 @@ local function buildZones()
 		sub.Size = UDim2.new(1, 0, 0.5, 0)
 		sub.Position = UDim2.new(0, 0, 0.5, 0)
 		sub.BackgroundTransparency = 1
-		sub.Text = "DANGER " .. tostring(zone.dangerLevel)
+		sub.Text = ("DANGER %d  |  TIME x%.2f  |  XP x%.2f"):format(
+			zone.dangerLevel or 0,
+			zone.timeMultiplier or 1,
+			zone.xpMultiplier or 1
+		)
 		sub.TextColor3 = Color3.fromRGB(255, 255, 255)
 		sub.Font = Enum.Font.GothamBold
 		sub.TextScaled = true
 		sub.Parent = billboard
+
+		-- Return pad at the arrival point so players can leave without dying.
+		local returnPad = part({
+			Name = "Pad_Return",
+			Size = Vector3.new(18, 0.4, 18),
+			Position = Vector3.new(zone.padSpawn.X, zone.center.Y + 2.2, zone.padSpawn.Z),
+			Anchored = true,
+			Material = Enum.Material.Neon,
+			Color = Color3.fromRGB(64, 200, 255),
+			CanCollide = false,
+			Parent = zoneRoot,
+		})
+		returnPad:SetAttribute("TSZonePad", "hub")
+
+		local returnSign = part({
+			Name = "Pad_Return_Sign",
+			Size = Vector3.new(1, 1, 1),
+			Position = Vector3.new(zone.padSpawn.X, zone.center.Y + 10, zone.padSpawn.Z),
+			Anchored = true,
+			Transparency = 1,
+			CanCollide = false,
+			Parent = zoneRoot,
+		})
+		local returnBillboard = Instance.new("BillboardGui")
+		returnBillboard.Size = UDim2.new(16, 0, 3, 0)
+		returnBillboard.AlwaysOnTop = true
+		returnBillboard.Parent = returnSign
+		local returnText = Instance.new("TextLabel")
+		returnText.Size = UDim2.new(1, 0, 1, 0)
+		returnText.BackgroundTransparency = 1
+		returnText.Text = "RETURN TO SANCTUARY"
+		returnText.TextColor3 = Color3.fromRGB(120, 220, 255)
+		returnText.Font = Enum.Font.GothamBold
+		returnText.TextScaled = true
+		returnText.Parent = returnBillboard
+
+		-- Deterministic cover/obstacles give sword fights a physical arena.
+		for index = 1, 6 do
+			local angle = (index / 6) * math.pi * 2
+			local radius = math.min(zone.halfExtents.X, zone.halfExtents.Z) * 0.45
+			part({
+				Name = "Cover_" .. tostring(index),
+				Size = Vector3.new(12, 8 + (index % 3) * 3, 12),
+				Position = zone.center + Vector3.new(
+					math.cos(angle) * radius,
+					5 + (index % 3) * 1.5,
+					math.sin(angle) * radius
+				),
+				Anchored = true,
+				Material = Enum.Material.Metal,
+				Color = Color3.fromRGB(70, 78, 96),
+				Parent = zoneRoot,
+			})
+		end
+
+		if zone.parkour then
+			buildParkour(zone, zoneRoot)
+		end
 	end
 
 	for _, pillarDef in zones.NpcPillars do
@@ -284,6 +471,20 @@ local function freezeLegacy()
 	for _, instance in ctxData.world:GetDescendants() do
 		if instance:IsA("BasePart") then
 			instance.Anchored = true
+		end
+	end
+
+	-- Legacy character models were preserved for reference; park them out of
+	-- sight so they do not stand on the spawn pad or block movement.
+	for _, instance in ctxData.world:GetDescendants() do
+		if instance:IsA("Model") and (instance.Name == "Rig" or instance.Name == "Rig_Legacy1") then
+			local humanoid = instance:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			end
+			pcall(function()
+				instance:PivotTo(CFrame.new(0, -400, 0))
+			end)
 		end
 	end
 

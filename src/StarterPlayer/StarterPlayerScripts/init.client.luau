@@ -11,6 +11,8 @@ local Config = {
 	Zones = SharedLoader.Get("Config", "ZoneConfig"),
 	Economy = SharedLoader.Get("Config", "EconomyConfig"),
 	Social = SharedLoader.Get("Config", "SocialConfig"),
+	Combat = SharedLoader.Get("Config", "CombatConfig"),
+	Monetization = SharedLoader.Get("Config", "MonetizationConfig"),
 }
 local Remotes = SharedLoader.GetRoot("Remotes")
 
@@ -41,6 +43,7 @@ local Panels = require(script.ui.Panels)
 local PadInteraction = require(script.ui.PadInteraction)
 local DashButton = require(script.ui.DashButton)
 local TutorialHud = require(script.ui.TutorialHud)
+local KillEffectVfx = require(script.ui.KillEffectVfx)
 
 local timerHud = TimerHud.Create(api)
 local feedback = Feedback.Create(api)
@@ -51,6 +54,7 @@ local panels = Panels.Create(api)
 local padInteraction = PadInteraction.Create(api, panels)
 local dashButton = DashButton.Create(api)
 local tutorialHud = TutorialHud.Create(api)
+local killEffectVfx = KillEffectVfx.Create(api)
 
 Remotes.Get("TS_SyncTime").OnClientEvent:Connect(function(payload)
 	if type(payload) ~= "table" then
@@ -159,6 +163,81 @@ Remotes.Get("TS_AbilityState").OnClientEvent:Connect(function(payload)
 	dashButton.Apply(payload)
 end)
 
+Remotes.Get("TS_CombatResult").OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" then
+		return
+	end
+	if payload.kill then
+		feedback.Push(("ELIMINATED %s  +%ds / +%ds banked"):format(
+			tostring(payload.victim or "target"),
+			payload.activeReward or 0,
+			payload.bankReward or 0
+		), "steal")
+	elseif payload.ok then
+		feedback.Push(("Sword hit: +%ds"):format(payload.timeStolen or 0), "steal")
+	elseif payload.reason then
+		feedback.Push("Attack failed: " .. tostring(payload.reason), "warn")
+	end
+end)
+
+Remotes.Get("TS_KillEffect").OnClientEvent:Connect(function(payload)
+	killEffectVfx.Show(payload)
+end)
+
+Remotes.Get("TS_ZoneBonus").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" and (payload.amount or 0) > 0 then
+		feedback.Push(("%s sword bonus: +%ds"):format(
+			tostring(payload.sword or payload.zone or "Zone"),
+			payload.amount
+		), "steal")
+	end
+end)
+
+Remotes.Get("TS_EconomyUpdate").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		panels.SetEconomy(payload)
+	end
+end)
+
+Remotes.Get("TS_SocialQuestUpdate").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		panels.SetSocial(payload)
+	end
+end)
+
+Remotes.Get("TS_Achievement").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		panels.SetAchievement(payload)
+		if payload.awarded then
+			feedback.Push("Badge unlocked: " .. tostring(payload.name or payload.key), "announcement")
+		end
+	end
+end)
+
+Remotes.Get("TS_MinigameUpdate").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		panels.SetMinigame(payload)
+	end
+end)
+
+Remotes.Get("TS_ParkourUpdate").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		panels.SetParkour(payload)
+	end
+end)
+
+Remotes.Get("TS_CombatLogNotice").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		feedback.Push(payload.text or "Combat-log penalty applied", "danger")
+	end
+end)
+
+Remotes.Get("TS_QuickReturnState").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		actionBar.SetQuickReturnState(payload)
+	end
+end)
+
 -- Ask the server for the current snapshot (events may have fired before this script connected).
 task.spawn(function()
 	for _ = 1, 10 do
@@ -181,6 +260,10 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if not padInteraction.TryInteract() then
 			actionBar.Fire()
 		end
+	elseif input.KeyCode == Enum.KeyCode.F then
+		actionBar.Slash()
+	elseif input.KeyCode == Enum.KeyCode.R then
+		actionBar.QuickReturn()
 	elseif input.KeyCode == Enum.KeyCode.Escape then
 		panels.Close()
 	end

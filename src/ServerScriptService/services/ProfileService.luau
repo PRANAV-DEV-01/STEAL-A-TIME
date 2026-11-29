@@ -62,7 +62,7 @@ local function saveProfileNow(userId: number)
 		entry.failCount = 0
 		local player = Players:GetPlayerByUserId(userId)
 		if player and ctxData.Services.LeaderboardService and ctxData.Services.LeaderboardService.SubmitProfile then
-			pcall(ctxData.Services.LeaderboardService.SubmitProfile, ctxData.Services.LeaderboardService, player, entry.data)
+			pcall(ctxData.Services.LeaderboardService.SubmitProfile, player, entry.data)
 		end
 	else
 		entry.failCount = (entry.failCount or 0) + 1
@@ -98,7 +98,7 @@ local function loadPlayer(player: Player)
 	-- Fan out to every service that wants to initialise per-player state.
 	for _, service in pairs(ctxData.Services) do
 		if type(service) == "table" and type(service.OnProfileReady) == "function" then
-			local ok, err = pcall(service.OnProfileReady, service, player)
+			local ok, err = pcall(service.OnProfileReady, player)
 			if not ok then
 				warn(("[%s] OnProfileReady failed: %s"):format(ctxData.Config.Game.LogPrefix, tostring(err)))
 			end
@@ -171,7 +171,7 @@ end
 function ProfileService.SyncAll(player: Player)
 	for _, service in pairs(ctxData.Services) do
 		if type(service) == "table" and type(service.Sync) == "function" then
-			pcall(service.Sync, service, player)
+			pcall(service.Sync, player)
 		end
 	end
 end

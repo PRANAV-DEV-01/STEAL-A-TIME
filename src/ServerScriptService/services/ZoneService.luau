@@ -71,7 +71,10 @@ function ZoneService.PlaceAtHub(player: Player)
 	local spot = ZoneService.GetRandomHubSpawn()
 	root.CFrame = CFrame.new(spot)
 	root.AssemblyLinearVelocity = Vector3.zero
-	ZoneService.SetPlayerZone(player, ctxData.Config.Zones.Hub.id)
+	local hub = ctxData.Config.Zones.ForId("hub")
+	if hub then
+		ZoneService.SetPlayerZone(player, hub.id)
+	end
 	notifyTutorial(player, "returned_hub")
 	return true
 end

@@ -5,6 +5,7 @@ local ActionBar = {}
 
 local api
 local targetLabel
+local recallLabel
 local targetList = {}
 local pillarsCache = {}
 local pillarsDirtyAt = 0
@@ -96,13 +97,29 @@ local function recomputeTarget()
 	end
 end
 
+local function actionButton(frame, name, text, color, yOffset, onClick)
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.Size = UDim2.new(1, -24, 0, 44)
+	button.Position = UDim2.new(0, 12, 0, yOffset)
+	button.BackgroundColor3 = color
+	button.BorderSizePixel = 0
+	button.Text = text
+	button.TextColor3 = Color3.fromRGB(255, 255, 255)
+	button.Font = Enum.Font.GothamBold
+	button.TextSize = 16
+	button.Parent = frame
+	button.Activated:Connect(onClick)
+	return button
+end
+
 function ActionBar.Create(createApi)
 	api = createApi
 
 	local frame = Instance.new("Frame")
 	frame.Name = "ActionBar"
-	frame.Size = UDim2.new(0, 240, 0, 90)
-	frame.Position = UDim2.new(1, -250, 1, -100)
+	frame.Size = UDim2.new(0, 300, 0, 178)
+	frame.Position = UDim2.new(1, -312, 1, -190)
 	frame.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
 	frame.BackgroundTransparency = 0.4
 	frame.BorderSizePixel = 0
@@ -110,28 +127,35 @@ function ActionBar.Create(createApi)
 
 	targetLabel = Instance.new("TextLabel")
 	targetLabel.Name = "Target"
-	targetLabel.Size = UDim2.new(1, 0, 0.3, 0)
+	targetLabel.Size = UDim2.new(1, -20, 0, 26)
+	targetLabel.Position = UDim2.new(0, 10, 0, 4)
 	targetLabel.BackgroundTransparency = 1
 	targetLabel.Text = "No target"
 	targetLabel.TextColor3 = Color3.fromRGB(160, 180, 200)
 	targetLabel.Font = Enum.Font.GothamMedium
-	targetLabel.TextScaled = true
+	targetLabel.TextSize = 14
 	targetLabel.Parent = frame
 
-	local stealButton = Instance.new("TextButton")
-	stealButton.Name = "StealButton"
-	stealButton.Size = UDim2.new(0, 140, 0, 50)
-	stealButton.Position = UDim2.new(0.5, -70, 1, -55)
-	stealButton.BackgroundColor3 = Color3.fromRGB(255, 90, 70)
-	stealButton.BorderSizePixel = 0
-	stealButton.Text = "STEAL  [E]"
-	stealButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-	stealButton.Font = Enum.Font.GothamBold
-	stealButton.TextScaled = true
-	stealButton.Parent = frame
-	stealButton.Activated:Connect(function()
+	actionButton(frame, "StealButton", "STEAL  [E]", Color3.fromRGB(255, 90, 70), 32, function()
 		ActionBar.Fire()
 	end)
+	actionButton(frame, "SlashButton", "SWORD SLASH  [F]", Color3.fromRGB(255, 190, 70), 84, function()
+		ActionBar.Slash()
+	end)
+	actionButton(frame, "RecallButton", "RECALL  [R]", Color3.fromRGB(70, 200, 255), 136, function()
+		ActionBar.QuickReturn()
+	end)
+
+	recallLabel = Instance.new("TextLabel")
+	recallLabel.Name = "RecallState"
+	recallLabel.Size = UDim2.new(1, -20, 0, 20)
+	recallLabel.Position = UDim2.new(0, 10, 1, -22)
+	recallLabel.BackgroundTransparency = 1
+	recallLabel.Text = ""
+	recallLabel.TextColor3 = Color3.fromRGB(120, 220, 255)
+	recallLabel.Font = Enum.Font.GothamMedium
+	recallLabel.TextSize = 12
+	recallLabel.Parent = frame
 
 	task.spawn(function()
 		while true do
@@ -155,6 +179,30 @@ function ActionBar.Fire()
 		return
 	end
 	api.Remotes.Get("TS_StealRequest"):FireServer(targetList.key)
+end
+
+-- The server ignores all client target/damage values. This is only a request.
+function ActionBar.Slash()
+	api.Remotes.Get("TS_SwordAttack"):FireServer()
+end
+
+function ActionBar.QuickReturn()
+	api.Remotes.Get("TS_QuickReturn"):FireServer()
+end
+
+function ActionBar.SetQuickReturnState(payload)
+	if not recallLabel or type(payload) ~= "table" then
+		return
+	end
+	if payload.active then
+		recallLabel.Text = ("RECALLING %.1fs — STAY STILL"):format(payload.remaining or 0)
+	elseif payload.reason == "complete" then
+		recallLabel.Text = "RECALL COMPLETE"
+	elseif payload.reason and payload.reason ~= "cancelled" then
+		recallLabel.Text = "RECALL: " .. string.upper(tostring(payload.reason))
+	else
+		recallLabel.Text = ""
+	end
 end
 
 return ActionBar

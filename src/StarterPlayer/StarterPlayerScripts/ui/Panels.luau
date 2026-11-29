@@ -9,6 +9,7 @@ local root
 local titleLabel
 local content
 local currentKind
+local rerender
 local state = {
 	profile = nil,
 	bank = nil,
@@ -19,6 +20,14 @@ local state = {
 	trade = nil,
 	event = nil,
 	tutorial = nil,
+	swordResult = nil,
+	catalog = nil,
+	social = nil,
+	economy = nil,
+	quests = {},
+	achievements = {},
+	minigame = nil,
+	parkour = nil,
 }
 
 local function feedback(text: string, kind: string?)
@@ -489,6 +498,251 @@ local function renderTutorial()
 	end)
 end
 
+local function renderEconomyGraph(list, samples, order)
+	local frame = UIKit.Row(list, 132, order)
+	sectionLabel(list, "SERVER MONEY SUPPLY", order - 1)
+	if type(samples) ~= "table" or #samples == 0 then
+		local label = UIKit.Label(frame, "Waiting for server samples", 22, UIKit.Palette.muted)
+		label.Position = UDim2.new(0, 10, 0, 8)
+		label.Size = UDim2.new(1, -20, 0, 22)
+		return
+	end
+
+	local chart = Instance.new("Frame")
+	chart.Size = UDim2.new(1, -20, 0, 96)
+	chart.Position = UDim2.new(0, 10, 0, 26)
+	chart.BackgroundColor3 = UIKit.Palette.bg
+	chart.BorderSizePixel = 0
+	chart.Parent = frame
+	UIKit.Corner(chart, 6)
+
+	local maxBanked = 1
+	for _, sample in ipairs(samples) do
+		maxBanked = math.max(maxBanked, sample.banked or 0)
+	end
+	local width = 1 / #samples
+	for index, sample in ipairs(samples) do
+		local ratio = math.clamp((sample.banked or 0) / maxBanked, 0.04, 1)
+		local bar = Instance.new("Frame")
+		bar.Size = UDim2.new(width * 0.82, 0, 0, 88 * ratio)
+		bar.Position = UDim2.new((index - 1) * width + width * 0.09, 0, 1, -88 * ratio)
+		bar.AnchorPoint = Vector2.new(0, 0)
+		bar.BackgroundColor3 = index == #samples and UIKit.Palette.gold or UIKit.Palette.accent
+		bar.BorderSizePixel = 0
+		bar.Parent = chart
+		UIKit.Corner(bar, 3)
+	end
+end
+
+local function renderSwords()
+	clearContent()
+	local list = scroll()
+	local profile = state.profile or {}
+	local swords = api.Combat.Swords or {}
+	local equipped = profile.equippedSword or "ChronoBlade"
+	sectionLabel(list, ("SWORD: %s"):format(tostring(swords[equipped] and swords[equipped].name or equipped)), 1)
+	sectionLabel(list, ("XP %d  |  LEVEL %d"):format(profile.xp or 0, profile.level or 1), 2)
+
+	local order = 3
+	local swordIds = {}
+	for id in pairs(swords) do
+		table.insert(swordIds, id)
+	end
+	table.sort(swordIds)
+	sectionLabel(list, "OWNED SWORDS  —  passive bonus on zone entry", order)
+	order += 1
+	for _, id in ipairs(swordIds) do
+		local def = swords[id]
+		local owned = profile.swords and profile.swords[id]
+		local label = ("%s [%s] +%ds / hit %d / x%.2f"):format(
+			def.name or id,
+			def.rarity or "?",
+			def.passiveGain or 0,
+			def.timeSteal or 0,
+			def.stealMultiplier or 1
+		)
+		local row = UIKit.Row(list, 48, order)
+		order += 1
+		UIKit.RowLabel(row, label)
+		UIKit.RowButton(row,
+			not owned and "LOCKED" or (equipped == id and "EQUIPPED" or "EQUIP"),
+			owned and (equipped == id and UIKit.Palette.gold or UIKit.Palette.accent) or UIKit.Palette.muted,
+			function()
+				if owned and equipped ~= id then
+					invoke("TS_SwordAction", { action = "equip", id = id })
+				end
+			end)
+	end
+
+	sectionLabel(list, "RNG CRATES  —  cost is paid from banked time", order)
+	order += 1
+	for crateId, crate in pairs(api.Combat.Crates or {}) do
+		local row = UIKit.Row(list, 48, order)
+		order += 1
+		UIKit.RowLabel(row, ("%s  (%ds, pity %d)"):format(
+			crate.name or crateId,
+			crate.cost or 0,
+			crate.pity or 0
+		))
+		UIKit.RowButton(row, ("ROLL %ds"):format(crate.cost or 0), UIKit.Palette.gold, function()
+			state.swordResult = invoke("TS_CrateRequest", { crateId = crateId })
+			rerender()
+		end)
+	end
+
+	local result = state.swordResult
+	if result and result.ok then
+		sectionLabel(list, ("UNBOXED: %s [%s]%s"):format(
+			tostring(result.sword),
+			tostring(result.rarity),
+			result.duplicate and "  duplicate" or "  NEW"
+		), order)
+	end
+end
+
+local function renderRobux()
+	clearContent()
+	local list = scroll()
+	local exchange = api.Monetization.Exchange or {}
+	sectionLabel(list, ("BANKED: %ds"):format(state.profile and state.profile.bankedTime or 0), 1)
+	sectionLabel(list, ("DISPLAY RATE: %d Robux / %ds banked"):format(
+		exchange.RobuxPer100Banked or 0,
+		exchange.MinBanked or 100
+	), 2)
+
+	local social = state.social or {}
+	local verifyRow = UIKit.Row(list, 52, 3)
+	UIKit.RowLabel(verifyRow, social.verified and "Group sword verified" or "Verify group for a free sword")
+	UIKit.RowButton(verifyRow, social.verified and "DONE" or "VERIFY", social.verified and UIKit.Palette.good or UIKit.Palette.accent, function()
+		if not social.verified then
+			invoke("TS_SocialVerify", { action = "verifyGroup" })
+		end
+	end)
+	sectionLabel(list, "Website likes/follows are not server-verifiable and are not granted.", 4)
+
+	local catalog = state.catalog
+	local order = 5
+	sectionLabel(list, "GAME PASSES", order)
+	order += 1
+	for key, item in pairs(catalog and catalog.gamepasses or {}) do
+		local row = UIKit.Row(list, 48, order)
+		order += 1
+		UIKit.RowLabel(row, ("%s — %s"):format(item.name or key, item.description or ""))
+		UIKit.RowButton(row,
+			item.owned and "OWNED" or (item.configured and "BUY" or "SOON"),
+			item.owned and UIKit.Palette.good or (item.configured and UIKit.Palette.gold or UIKit.Palette.muted),
+			function()
+				if item.configured and not item.owned then
+					invoke("TS_MonetizationAction", { action = "promptGamePass", key = key })
+				end
+			end)
+	end
+
+	sectionLabel(list, "DEVELOPER PRODUCTS", order)
+	order += 1
+	for key, item in pairs(catalog and catalog.products or {}) do
+		local row = UIKit.Row(list, 48, order)
+		order += 1
+		UIKit.RowLabel(row, item.name or key)
+		UIKit.RowButton(row, item.configured and "BUY" or "SOON", item.configured and UIKit.Palette.gold or UIKit.Palette.muted, function()
+			if item.configured then
+				invoke("TS_MonetizationAction", { action = "promptProduct", key = key })
+			end
+		end)
+	end
+end
+
+local function renderEconomy()
+	clearContent()
+	local list = scroll()
+	local snap = state.economy or {}
+	sectionLabel(list, ("REWARD MULTIPLIER: x%.2f"):format(snap.multiplier or 1), 1)
+	sectionLabel(list, ("MINTED %ds  |  SUNK %ds"):format(snap.minted or 0, snap.sunk or 0), 2)
+	sectionLabel(list, ("ONLINE BANK SUPPLY: %ds / target %ds"):format(snap.totalBanked or 0, snap.target or 0), 3)
+	renderEconomyGraph(list, snap.samples, 4)
+	sectionLabel(list, "High supply lowers rewards; low supply raises them. No client graph data is trusted.", 5)
+end
+
+local function renderAchievements()
+	clearContent()
+	local list = scroll()
+	local order = 1
+	sectionLabel(list, "DAILY QUESTS", order)
+	order += 1
+	for _, quest in ipairs(state.quests) do
+		local row = UIKit.Row(list, 48, order)
+		order += 1
+		UIKit.RowLabel(row, ("%s  %d/%d  +%ds / +%d XP"):format(
+			tostring(quest.id),
+			quest.progress or 0,
+			quest.target or 1,
+			quest.banked or 0,
+			quest.xp or 0
+		))
+		UIKit.RowButton(row, quest.claimed and "CLAIMED" or (quest.progress >= quest.target and "CLAIM" or "TRACK"),
+			quest.claimed and UIKit.Palette.muted or (quest.progress >= quest.target and UIKit.Palette.good or UIKit.Palette.row),
+			function()
+				if not quest.claimed and quest.progress >= quest.target then
+					invoke("TS_QuestClaim", { id = quest.id })
+				end
+			end)
+	end
+
+	sectionLabel(list, "BADGES", order)
+	order += 1
+	local badgeIds = {}
+	for id in pairs(api.Monetization.Badges or {}) do
+		table.insert(badgeIds, id)
+	end
+	table.sort(badgeIds)
+	for _, id in ipairs(badgeIds) do
+		local def = api.Monetization.Badges[id]
+		local row = UIKit.Row(list, 44, order)
+		order += 1
+		UIKit.RowLabel(row, ("%s — %s"):format(def.name or id, def.description or ""))
+		UIKit.RowButton(row, state.achievements[id] and "EARNED" or "LOCKED",
+			state.achievements[id] and UIKit.Palette.gold or UIKit.Palette.muted, function() end)
+	end
+end
+
+local function renderMinigame()
+	clearContent()
+	local list = scroll()
+	local round = state.minigame or {}
+	local spin = api.Combat.Minigames.LuckySpin or {}
+	sectionLabel(list, round.active and ("ORB RUSH LIVE — %ds left"):format(round.remaining or 0) or "ORB RUSH — waiting for next round", 1)
+	sectionLabel(list, ("Active orbs: %d in %d zones"):format(round.orbCount or 0, #(round.zoneIds or {})), 2)
+	local row = UIKit.Row(list, 52, 3)
+	UIKit.RowLabel(row, ("Lucky Spin  (%ds, server-rolled)"):format(spin.cost or 0))
+	UIKit.RowButton(row, ("SPIN %ds"):format(spin.cost or 0), UIKit.Palette.gold, function()
+		invoke("TS_MinigameRequest", { action = "luckySpin" })
+	end)
+	sectionLabel(list, "Orbs pay server-calculated time with inflation, friend and group bonuses.", 4)
+end
+
+local function renderParkour()
+	clearContent()
+	local list = scroll()
+	local course = api.Combat.Parkour or {}
+	local attempt = state.parkour or {}
+	sectionLabel(list, ("SKY PARKOUR  —  checkpoint %d/%d"):format(
+		attempt.checkpoint or 0,
+		attempt.maxCheckpoints or course.CheckpointCount or 0
+	), 1)
+	sectionLabel(list, ("Falls: %d  |  Reward: %s + %d XP + %ds banked"):format(
+		attempt.falls or 0,
+		tostring(course.RewardSword),
+		course.RewardXP or 0,
+		course.RewardBankedTime or 0
+	), 2)
+	local row = UIKit.Row(list, 52, 3)
+	UIKit.RowLabel(row, attempt.active and "Attempt active" or "Start a new attempt")
+	UIKit.RowButton(row, "START", UIKit.Palette.accent, function()
+		invoke("TS_ParkourRequest", { action = "start" })
+	end)
+	sectionLabel(list, "Reach checkpoints in order. Falling too many times resets the run.", 4)
+end
+
 local RENDERERS = {
 	bank = renderBank,
 	shop = renderShop,
@@ -500,6 +754,12 @@ local RENDERERS = {
 	event = renderEvent,
 	settings = renderSettings,
 	tutorial = renderTutorial,
+	swords = renderSwords,
+	robux = renderRobux,
+	economy = renderEconomy,
+	achievements = renderAchievements,
+	minigames = renderMinigame,
+	parkour = renderParkour,
 }
 
 local TITLES = {
@@ -513,9 +773,15 @@ local TITLES = {
 	event = "EVENTS",
 	settings = "SETTINGS",
 	tutorial = "TUTORIAL",
+	swords = "SWORDS & CRATES",
+	robux = "ROBUX SHOP",
+	economy = "ECONOMY GRAPH",
+	achievements = "ACHIEVEMENTS",
+	minigames = "MINIGAMES",
+	parkour = "SKY PARKOUR",
 }
 
-local function rerender()
+rerender = function()
 	if not currentKind or not root.Visible then
 		return
 	end
@@ -594,6 +860,30 @@ function Panels.Open(kind: string)
 				rerender()
 			end
 		end)
+	elseif kind == "robux" then
+		task.spawn(function()
+			local result = invoke("TS_MonetizationAction", { action = "catalog" })
+			if type(result) == "table" and result.ok then
+				state.catalog = result.catalog
+				rerender()
+			end
+		end)
+	elseif kind == "economy" then
+		task.spawn(function()
+			local snapshot = invoke("TS_EconomyRequest")
+			if type(snapshot) == "table" then
+				state.economy = snapshot
+				rerender()
+			end
+		end)
+	elseif kind == "parkour" then
+		task.spawn(function()
+			local result = invoke("TS_ParkourRequest", { action = "status" })
+			if type(result) == "table" and result.ok then
+				state.parkour = result.status or result
+				rerender()
+			end
+		end)
 	end
 end
 
@@ -618,7 +908,15 @@ end
 
 function Panels.SetProfile(profile)
 	state.profile = profile
-	if currentKind == "shop" or currentKind == "bank" or currentKind == "prestige" or currentKind == "settings" then
+	if type(profile) == "table" and type(profile.badges) == "table" then
+		for key, owned in pairs(profile.badges) do
+			if owned == true then
+				state.achievements[key] = true
+			end
+		end
+	end
+	if currentKind == "shop" or currentKind == "bank" or currentKind == "prestige"
+		or currentKind == "settings" or currentKind == "swords" or currentKind == "robux" then
 		rerender()
 	end
 end
@@ -682,6 +980,63 @@ end
 function Panels.SetTutorial(payload)
 	state.tutorial = payload
 	if currentKind == "tutorial" then
+		rerender()
+	end
+end
+
+function Panels.SetEconomy(snapshot)
+	state.economy = snapshot
+	if currentKind == "economy" then
+		rerender()
+	end
+end
+
+function Panels.SetSocial(payload)
+	if payload.action == "quests" then
+		state.quests = payload.quests or {}
+	elseif payload.action == "friendBoost" then
+		state.social = state.social or {}
+		state.social.friendCount = payload.friendCount or 0
+		state.social.boost = payload.boost or 0
+	else
+		state.social = state.social or {}
+		for key, value in pairs(payload) do
+			if key ~= "action" then
+				state.social[key] = value
+			end
+		end
+	end
+	if currentKind == "achievements" or currentKind == "robux" then
+		rerender()
+	end
+end
+
+function Panels.SetAchievement(payload)
+	if type(payload.key) == "string" then
+		state.achievements[payload.key] = payload.awarded == true or state.achievements[payload.key] == true
+	end
+	if state.profile and type(state.profile.badges) == "table" then
+		for key, owned in pairs(state.profile.badges) do
+			if owned == true then
+				state.achievements[key] = true
+			end
+		end
+	end
+	if currentKind == "achievements" then
+		rerender()
+	end
+end
+
+function Panels.SetMinigame(payload)
+	state.minigame = payload
+	if currentKind == "minigames" then
+		rerender()
+	end
+end
+
+function Panels.SetParkour(payload)
+	state.parkour = payload
+	if currentKind == "parkour" then
 		rerender()
 	end
 end

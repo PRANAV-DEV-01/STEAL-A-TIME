@@ -74,6 +74,37 @@ local function prestigeMultiplier(player: Player)
 	return 1
 end
 
+local function callService(serviceName: string, methodName: string, ...)
+	local service = ctxData.Services[serviceName]
+	if not service or type(service[methodName]) ~= "function" then
+		return nil
+	end
+	local ok, result = pcall(service[methodName], ...)
+	if not ok then
+		return nil
+	end
+	return result
+end
+
+local function combinedMultiplier(player: Player, zone, eventMult: number)
+	local multiplier = npcPowerMultiplier(player)
+		* (1 + petStealMultiplier(player))
+		* prestigeMultiplier(player)
+		* eventMult
+		* (zone.timeMultiplier or 1)
+
+	local swordStats = callService("SwordService", "GetStats", player)
+	if swordStats and type(swordStats.stealMultiplier) == "number" then
+		multiplier *= swordStats.stealMultiplier
+	end
+	multiplier *= callService("EconomyService", "GetRewardMultiplier") or 1
+	multiplier *= 1 + (callService("FriendBoostService", "GetBoost", player) or 0)
+	multiplier *= 1 + (callService("SocialVerificationService", "GetGroupTimeBonus", player) or 0)
+	multiplier *= callService("MonetizationService", "GetTimeMultiplier", player) or 1
+
+	return math.clamp(multiplier, 0.1, ctxData.Config.Game.MaxComboMultiplier * 2)
+end
+
 local function tryNpcSteal(player: Player, pillarId: string, targetKey: string)
 	local pillar = ctxData.Services.NpcTimeSourceService.GetPillar(pillarId)
 	if not pillar then
@@ -123,10 +154,7 @@ local function tryNpcSteal(player: Player, pillarId: string, targetKey: string)
 		eventMult = ctxData.Services.EventService.GetNpcMultiplier(playerZone.id)
 	end
 
-	local multiplier = math.min(
-		ctxData.Config.Game.MaxComboMultiplier,
-		npcPowerMultiplier(player) * (1 + petStealMultiplier(player)) * prestigeMultiplier(player) * eventMult
-	)
+	local multiplier = combinedMultiplier(player, playerZone, eventMult)
 
 	local rawReward = playerZone.baseReward * multiplier
 	local desired = math.min(
@@ -148,6 +176,8 @@ local function tryNpcSteal(player: Player, pillarId: string, targetKey: string)
 	ctxData.Services.TimeService.AwardTime(player, taken)
 	profile.totalTimeStolen = (profile.totalTimeStolen or 0) + taken
 	profile.stats.steals = (profile.stats.steals or 0) + 1
+	callService("DailyService", "TrackQuest", player, "steals", 1)
+	ctxData.Services.TimeService.AwardXp(player, ctxData.Config.Balance.XpPerStealNPC * (playerZone.xpMultiplier or 1))
 	ctxData.Services.ProfileService.SetDirty(player)
 	if ctxData.Services.LeaderboardService then
 		ctxData.Services.LeaderboardService.Submit("totalTimeStolen", player, profile.totalTimeStolen)
@@ -218,8 +248,9 @@ local function tryPvPSteal(player: Player, victimUserId: string, targetKey: stri
 		eventMult = ctxData.Services.EventService.GetPvpMultiplier()
 	end
 
+	local multiplier = combinedMultiplier(player, playerZone, eventMult)
 	local reward = math.min(
-		victimActive * ctxData.Config.Balance.PvPStealFraction * prestigeMultiplier(player) * eventMult,
+		victimActive * ctxData.Config.Balance.PvPStealFraction * multiplier,
 		ctxData.Config.Balance.MaximumStolenTimePerStealPvP
 	)
 	reward = math.floor(reward)
@@ -237,6 +268,9 @@ local function tryPvPSteal(player: Player, victimUserId: string, targetKey: stri
 
 	profile.totalTimeStolen = (profile.totalTimeStolen or 0) + reward
 	profile.stats.steals = (profile.stats.steals or 0) + 1
+	callService("DailyService", "TrackQuest", player, "steals", 1)
+	profile.lastCombatAt = os.time()
+	ctxData.Services.TimeService.AwardXp(player, ctxData.Config.Balance.XpPerStealPvP * (playerZone.xpMultiplier or 1))
 	ctxData.Services.ProfileService.SetDirty(player)
 	if ctxData.Services.LeaderboardService then
 		ctxData.Services.LeaderboardService.Submit("totalTimeStolen", player, profile.totalTimeStolen)
@@ -244,6 +278,11 @@ local function tryPvPSteal(player: Player, victimUserId: string, targetKey: stri
 
 	local victimWarn = ctxData.Remotes.Get("TS_VictimWarn")
 	victimWarn:FireClient(victim, { amount = reward })
+	local victimProfile = ctxData.Services.ProfileService.GetProfile(victim)
+	if victimProfile then
+		victimProfile.lastCombatAt = os.time()
+		ctxData.Services.ProfileService.SetDirty(victim)
+	end
 	ctxData.Services.TimeService.Protect(victim, 12)
 
 	local tutorial = ctxData.Services.TutorialService

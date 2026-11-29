@@ -19,6 +19,28 @@ local function playerRoot()
 	return character:FindFirstChild("HumanoidRootPart")
 end
 
+local function zoneLabel(zoneId: string): string
+	local zone = api.Config.Zones.ForId(zoneId)
+	if zone and zone.name then
+		return zone.name
+	end
+	for _, pad in api.Config.Zones.Pads do
+		if pad.zone == zoneId then
+			return pad.label
+		end
+	end
+	return zoneId
+end
+
+local function interactLabel(action: string): string
+	for _, item in api.Config.Zones.Interactables do
+		if item.action == action then
+			return item.label
+		end
+	end
+	return string.upper(action)
+end
+
 local function refreshTargets()
 	targets = {}
 	local world = Workspace:FindFirstChild(api.Config.Game.WorldFolderName)
@@ -33,7 +55,7 @@ local function refreshTargets()
 					kind = "zone",
 					value = zoneId,
 					position = instance.Position,
-					label = "TRAVEL",
+					label = zoneLabel(zoneId),
 				})
 			end
 			local action = instance:GetAttribute("TSInteract")
@@ -42,7 +64,7 @@ local function refreshTargets()
 					kind = "action",
 					value = action,
 					position = instance.Position,
-					label = string.upper(action),
+					label = interactLabel(action),
 				})
 			end
 		end
@@ -90,8 +112,8 @@ function PadInteraction.Create(createApi, createPanels)
 
 	prompt = Instance.new("Frame")
 	prompt.Name = "PadPrompt"
-	prompt.Size = UDim2.new(0, 280, 0, 58)
-	prompt.Position = UDim2.new(0.5, -140, 1, -230)
+	prompt.Size = UDim2.new(0, 360, 0, 58)
+	prompt.Position = UDim2.new(0.5, -180, 1, -230)
 	prompt.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
 	prompt.BackgroundTransparency = 0.15
 	prompt.BorderSizePixel = 0

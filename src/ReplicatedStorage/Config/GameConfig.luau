@@ -10,6 +10,12 @@ local GameConfig = {
 	MaxServerSpeedClamp = 25,
 	JumpPower = 50,
 
+	PadReach = 20,
+	QuickReturnChannelSeconds = 3,
+	QuickReturnMaxDrift = 3,
+	QuickReturnBankFraction = 0.75,
+	QuickReturnMaxBanked = 500,
+
 	RespawnProtectionDuration = 30,
 	ComebackBonus = 15,
 	ComebackWindow = 300,
@@ -20,11 +26,13 @@ local GameConfig = {
 
 	BroadcastThrottle = 0.5,
 	DecayTick = 0.25,
-	MaxActiveTime = 600,
+	-- High enough for earned +100/+1000 sword entry bonuses, but still capped
+	-- so a long session must bank, spend, or decay before it can grow forever.
+	MaxActiveTime = 2000,
 	MinActiveTime = 0,
 
-	MaxStealSessionPerHour = 600,
-	HardStealCapPerHour = 900,
+	MaxStealSessionPerHour = 1800,
+	HardStealCapPerHour = 3000,
 	MaxComboMultiplier = 2.5,
 
 	LogPrefix = "[TimeSanctuary]",
